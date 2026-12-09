@@ -1,0 +1,42 @@
+{
+  "name": "dsh-cognitive-bill",
+  "version": "1.0.0",
+  "description": "把一次为认知预判下注记成一张账单 — 开单评估、到期封账、结账复盘。",
+  "author": "徐宿 · Xusu",
+  "homepage": "https://xusulabs.com/cognitive-bill",
+  "type": "module",
+  "engines": {
+    "dsh": ">=0.2.0-rc.2"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "skills",
+    "locale",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xusu1996/dsh-cognitive-bill.git"
+  }
+}

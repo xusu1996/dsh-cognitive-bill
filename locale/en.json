@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Cognitive bill",
+    "description": "Record every real-world cognitive prediction as a receipt: run pre-bet structural evaluation (antifragile / robust / fragile) before committing, auto-close skipped bills at 23:59 on the due date, reconcile actual evidence at settlement, and export 1170px mobile receipts. Open Cognitive bill from the left sidebar after enabling. Evaluations use your default DSH model; bills and attachments stay on your local machine."
+  }
+}
