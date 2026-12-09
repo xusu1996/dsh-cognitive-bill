@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
 
     const KEY = 'cognitive-bill-v1'
     const THEME_KEY = 'cognitive-bill-theme'
-    const VERSION = '1.0.0'
+    const VERSION = '0.1.0'
     const EMPTY = () => ({ v: 1, bills: [], meta: { seq: 0, capCash: 0, capHours: 0 } })
     const ORIGIN = (typeof window !== 'undefined' && window.location && window.location.origin) || ''
 
