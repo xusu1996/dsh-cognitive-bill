@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url'
 
 /**
  * 认知账单 · 后台
- * 职责只有三件：三个 AI 解读端点、附件落盘、账本读写持久化。
- * 不裁决、不劝退、不给建议。
+ * 职责只有三件：两个 AI 洞察端点（挂账 / 结账）、附件落盘、账本读写持久化。
+ * 不裁决、不劝退。
  */
 export const name = 'cognitive-bill'
 export const inject = ['webServer', 'llm', 'agentDefaultModel']
@@ -129,11 +129,16 @@ const jsonBlock = raw => {
   return null
 }
 
-/** 每次请求都重新读，改 md 立即生效，不用重启 */
+/** 每次请求都重新读，改 md 立即生效，不用重启；`>` 开头的维护注释不发给模型 */
+const stripMetaNotes = text => String(text || '')
+  .split(/\r?\n/)
+  .filter(line => !/^\s*>/.test(line))
+  .join('\n')
+
 const loadSkill = async (file, fallback) => {
   try {
-    const t = await readFile(path.join(SKILLS_DIR, file), 'utf8')
-    return t.trim() || fallback
+    const t = stripMetaNotes(await readFile(path.join(SKILLS_DIR, file), 'utf8')).trim()
+    return t || fallback
   } catch {
     return fallback
   }
@@ -179,16 +184,27 @@ const callCustomOpenAI = async ({ baseUrl, apiKey, model }, system, user, timeou
   throw new Error('empty-response')
 }
 
-const streamViaDsh = async (ctx, provider, model, system, user, timeout = 60000) => {
+const streamViaDsh = async (ctx, provider, model, system, user, timeout = 60000, onDelta = null, images = null) => {
   const parts = []
+  const content = [{ type: 'text', text: user }]
+  if (Array.isArray(images)) {
+    for (const ref of images) {
+      if (ref) content.push({ type: 'image', attachment: ref })
+    }
+  }
   for await (const c of ctx.llm.stream({
     provider,
     model,
     system,
-    messages: [{ role: 'user', content: [{ type: 'text', text: user }] }],
+    messages: [{ role: 'user', content }],
     signal: AbortSignal.timeout(timeout),
   })) {
-    if (c && c.type === 'text-delta') parts.push(c.text)
+    if (c && c.type === 'text-delta') {
+      parts.push(c.text)
+      if (onDelta && c.text) {
+        try { onDelta(c.text) } catch {}
+      }
+    }
     if (c && c.type === 'finish' && c.reason && c.reason.kind === 'error') {
       throw new Error((c.reason.failure && c.reason.failure.message) || 'llm-stream-error')
     }
@@ -196,25 +212,107 @@ const streamViaDsh = async (ctx, provider, model, system, user, timeout = 60000)
   return parts.join('')
 }
 
-const streamText = async (ctx, system, user, timeout = 60000, overrideCfg = null) => {
+const streamText = async (ctx, system, user, timeout = 60000, overrideCfg = null, onDelta = null, images = null) => {
   const cfg = overrideCfg || await loadSettings()
   if (cfg.modelMode === 'custom') {
-    return callCustomOpenAI({
+    const text = await callCustomOpenAI({
       baseUrl: cfg.customBaseUrl,
       apiKey: cfg.customApiKey,
       model: cfg.customModel,
     }, system, user, timeout)
+    if (onDelta && text) {
+      try { onDelta(text) } catch {}
+    }
+    return text
   }
   if (cfg.modelMode === 'dsh-selected' && cfg.provider && cfg.model) {
-    return streamViaDsh(ctx, cfg.provider, cfg.model, system, user, timeout)
+    return streamViaDsh(ctx, cfg.provider, cfg.model, system, user, timeout, onDelta, images)
   }
   const sel = ctx.agentDefaultModel.currentSelection()
-  return streamViaDsh(ctx, sel.provider, sel.model, system, user, timeout)
+  return streamViaDsh(ctx, sel.provider, sel.model, system, user, timeout, onDelta, images)
+}
+
+/** 当前生效模型是否支持图像输入（自定义 API 走纯文本，不参与判定） */
+const resolveVisionSupport = async ctx => {
+  try {
+    const cfg = await loadSettings()
+    if (cfg.modelMode === 'custom') return false
+    const target = (cfg.modelMode === 'dsh-selected' && cfg.provider && cfg.model)
+      ? { provider: cfg.provider, model: cfg.model }
+      : ctx.agentDefaultModel.currentSelection()
+    const info = await ctx.llm.resolveModelInfo(target.provider, target.model)
+    const mods = info && info.inputModalities
+    return Array.isArray(mods) && mods.includes('image')
+  } catch { return false }
+}
+
+const IMAGE_MEDIA = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+}
+
+/** 把账单实证图片登记为可发送的附件引用；任何一步失败都返回空数组（退回纯文本） */
+const loadEvidenceImages = async (ctx, billId, files) => {
+  try {
+    const att = typeof ctx.get === 'function' ? ctx.get('attachments') : null
+    if (!att || typeof att.saveImages !== 'function') return []
+    const dir = path.join(ATTACH_DIR, safeId(billId))
+    const inputs = []
+    for (const name of files.slice(0, 9)) {
+      const safe = safeName(name)
+      const mediaType = IMAGE_MEDIA[path.extname(safe).toLowerCase()]
+      if (!mediaType) continue
+      try {
+        const buf = await readFile(path.join(dir, safe))
+        inputs.push({ data: new Uint8Array(buf), mediaType, name: safe })
+      } catch {}
+    }
+    if (!inputs.length) return []
+    return await att.saveImages(inputs)
+  } catch { return [] }
 }
 
 const langHint = lang => lang === 'en'
-  ? '\n\n[Language Note] UI language is English. Keep JSON keys and enum values (valid/incomplete/out_of_scope, 薄尾/右肥尾/左肥尾/双侧肥尾, 脆弱/强韧/反脆弱) exact as specified, and write all human-readable string values (checks, gate_message, domainReason, advice, reconcilePrediction, reconcileStructure, reasons[].text) in concise, natural plain English.'
+  ? '\n\n[Language Note] UI language is English. Keep JSON keys, model ids/states (models[].id, models[].state), and enum values (valid/incomplete/out_of_scope, 薄尾/右肥尾/左肥尾/双侧肥尾, 脆弱/强韧/反脆弱) exact as specified, and write all human-readable string values (checks, gate_message, domainReason, advice, summary, metrics.*, reconcilePrediction, reconcileStructure) in concise, natural plain English.'
   : ''
+
+const langHintProse = lang => lang === 'en'
+  ? '\n\n[Language Note] Write the final text in concise, natural plain English.'
+  : ''
+
+const loadModelsCatalog = async () => {
+  try {
+    const raw = await readFile(path.join(SKILLS_DIR, 'models.json'), 'utf8')
+    const data = JSON.parse(raw)
+    return data && Array.isArray(data.models) ? data : null
+  } catch { return null }
+}
+
+const buildModelsIndex = (catalog, stage = 'pre') => {
+  if (!catalog || !Array.isArray(catalog.models) || !catalog.models.length) return ''
+  const stageName = stage === 'post' ? '复盘阶段' : '挂账阶段'
+  const filtered = catalog.models.filter(m => !Array.isArray(m.stages) || m.stages.includes(stage))
+  if (!filtered.length) return ''
+  const grpMap = new Map((catalog.groups || []).map(g => [g.key, g.zh || g.key]))
+  const lines = [
+    '',
+    `## 可调用巨人经验轻索引 · ${stageName}（来源：skills/models.json 单一真相，仅可挑选 1–2 个最命中的条目，且同一分类最多选 1 条）`,
+    '格式：`id | 分类 | 名称 | 可选 state(key=标签) | 触发信号 | 排除项 | 判据`',
+  ]
+  for (const m of filtered) {
+    const zh = m.zh || {}
+    const gName = grpMap.get(m.group) || m.group || '其他'
+    const sts = (m.states || []).map(s => `${s.key}=${(s.zh && s.zh.label) || s.key}`).join(', ')
+    const trig = Array.isArray(zh.triggers) ? zh.triggers.join('；') : ''
+    const excl = Array.isArray(zh.exclusions) ? zh.exclusions.join('；') : ''
+    const rule = String(zh.aiRule || '').trim()
+    lines.push(`- ${m.id} | ${gName} | ${zh.name || m.id} | [${sts}] | 触发：${trig} | 排除：${excl}${rule ? ` | 判据：${rule}` : ''}`)
+  }
+  return lines.join('\n')
+}
 
 /* ---------------------------------------------------------------- 提示词 */
 
@@ -240,31 +338,75 @@ const stakeLine = s => {
 }
 
 const SKILL_A_SYS = [
-  '你在对一笔认知账单做事前结构评估。先做范围校验（action/structure/verifiable），再结合实际场景判投入可控、领域分布（薄尾/右肥尾/左肥尾/双侧肥尾）、结果可预测与脆弱性（脆弱/强韧/反脆弱）。',
+  '你在对一笔认知账单做事前行为识别，只做门禁判定与结构定性，不写启发文字。',
   '仅输出 JSON，不要 Markdown 代码块。',
-  '{"eval_status":"valid|incomplete|out_of_scope","missing":[],"gate_message":"","inputControllable":true,"resultPredictable":false,"domain":"薄尾|右肥尾|左肥尾|双侧肥尾","domainReason":"25字以内","fragility":"脆弱|强韧|反脆弱","advice":"2-3句自然连贯的话"}',
+  '{"eval_status":"valid|incomplete|out_of_scope","missing":[],"checks":{"action":"","structure":"","verifiable":""},"gate_message":"","inputControllable":true,"resultPredictable":false,"models":[{"id":"","state":""}],"domain":"薄尾|右肥尾|左肥尾|双侧肥尾","domainReason":""}',
+].join('\n')
+
+const SKILL_A_BRIEF_SYS = [
+  '你是一个读过很多书、说话平实的朋友，在朋友把钱和时间交出去之前陪他把这件事过一遍。',
+  '3-4 句自然中文：先说他真正要解决的问题和关键要素；如果你确实想到一个贴切的理论、定律或概念就讲出来，想不到不必硬找。',
+  '不编造、不复述原话、不用反问句、不说教。直接输出这段文字，不要 JSON，不要标题。',
 ].join('\n')
 
 const SKILL_B_SYS = [
-  '你在给一张结账的认知账单写两段复盘：reconcilePrediction（核对现实结果带来的认知更新）和 reconcileStructure（核对投入边界与结构判断是否看错）。',
-  '只输出 JSON：{"reconcilePrediction":"...","reconcileStructure":"..."}',
+  '你在给一张已结账的认知账单做确定性核算，只输出结构化结果，不写复盘文字。',
+  '只输出 JSON：{"metrics":{"moneyActual":"","moneyDelta":"","otherActual":"","otherDelta":"","extraGain":""},"inputControllable":true,"resultPredictable":false,"models":[{"id":"","state":"","inherited":false}]}',
 ].join('\n')
 
-const SKILL_C_SYS = [
-  '一张账单过了到期日 23:59 还没结账，已经封账为「已逃单」。结合这句预判要做的行为和当初设的投入，找出人最可能卡住的 1–2 个具体环节。',
-  '不要做心理分析，不评价人，不给说教建议，只输出 JSON：',
-  '{"reasons":[{"text":"一句说清最可能卡在哪"}]}',
+const SKILL_BRIEF_SYS = [
+  '你是一个读过很多书、说话很平实的人，正在听朋友讲他交给现实之后的真实结果。',
+  '帮他把这次经历说明了什么说出来：2-3 句自然中文，有信息增量；如果只是按计划走完，就说清它和预判的差别，不必强行找出意义。',
+  '不复述原话、不罗列金额与天数、不编造、不给行动建议、不评判对错。直接输出这段文字，不要 JSON，不要标题。',
 ].join('\n')
 
 /* ---------------------------------------------------------------- 解析 */
 
 const DOMAINS = ['薄尾', '右肥尾', '左肥尾', '双侧肥尾']
 
-/** 清洗挂账评估：尊重 AI 结合实际场景判出的投入可控性，并按结构公式保持脆弱性标签一致。 */
-const pickEvaluation = (raw, frontControllable) => {
+const pickModels = (rawModels, catalog, allowInherited = false) => {
+  if (!Array.isArray(rawModels) || !catalog || !Array.isArray(catalog.models)) return []
+  const byId = new Map(catalog.models.map(m => [m.id, m]))
+  const seen = new Set()
+  const seenGroups = new Set()
+  const out = []
+  for (const item of rawModels) {
+    if (!item || typeof item !== 'object') continue
+    const mid = String(item.id || '').trim()
+    if (!mid || seen.has(mid)) continue
+    const def = byId.get(mid)
+    if (!def) continue
+    // 同分类去重兜底：每单同一分类最多保留 1 条，避免同视角重复贴标
+    if (def.group && seenGroups.has(def.group)) continue
+    const states = Array.isArray(def.states) ? def.states : []
+    const reqSt = String(item.state || '').trim()
+    const st = states.find(s => s.key === reqSt) || states[0]
+    if (!st) continue
+    seen.add(mid)
+    if (def.group) seenGroups.add(def.group)
+    const entry = {
+      id: def.id,
+      state: st.key,
+      tone: st.tone || def.tone || 'ink',
+      labelZh: (st.zh && st.zh.label) || (def.zh && def.zh.name) || def.id,
+      labelEn: (st.en && st.en.label) || (def.en && def.en.name) || def.id,
+    }
+    if (allowInherited && item.inherited === true) entry.inherited = true
+    out.push(entry)
+    if (out.length >= 2) break
+  }
+  return out
+}
+
+/** 清洗挂账洞察：1 地基（决策四象限）+ 0~2 动态决策模型，并保留兼容字段与脆弱门禁一致性。 */
+const pickEvaluation = (raw, frontControllable, isReeval = false, catalog = null) => {
   const o = jsonBlock(raw)
   if (!o) return null
-  const status = ['valid', 'incomplete', 'out_of_scope'].includes(o.eval_status) ? o.eval_status : 'incomplete'
+  let status = ['valid', 'incomplete', 'out_of_scope'].includes(o.eval_status) ? o.eval_status : 'incomplete'
+  const models = pickModels(o.models, catalog)
+  if (isReeval && status !== 'valid' && (DOMAINS.includes(o.domain) || models.length > 0 || String(o.advice || '').trim())) {
+    status = 'valid'
+  }
   const MISSING = ['action', 'structure', 'verifiable']
   const missing = Array.isArray(o.missing) ? o.missing.filter(x => MISSING.includes(x)) : []
   const rawChecks = (o.checks && typeof o.checks === 'object') ? o.checks : {}
@@ -282,12 +424,25 @@ const pickEvaluation = (raw, frontControllable) => {
   if (status !== 'valid') return ev
   const aiCtl = typeof o.inputControllable === 'boolean' ? o.inputControllable : null
   const ctl = aiCtl !== null ? aiCtl : (frontControllable !== false)
-  const domain = DOMAINS.includes(o.domain) ? o.domain : null
+  // domain 兼容推导：优先读显式 domain，否则从动态命中的 fat-tail 模型映射，再兜底薄尾
+  let domain = DOMAINS.includes(o.domain) ? o.domain : null
+  if (!domain) {
+    const tailHit = models.find(m => m.id === 'fat-tail')
+    if (tailHit && tailHit.state === 'right-tail') domain = '右肥尾'
+    else if (tailHit && tailHit.state === 'left-tail') domain = '左肥尾'
+    else domain = '薄尾'
+  }
   if (!domain) return null
-  // 结构公式一致兜底：不可控或含左/双侧肥尾一律「脆弱」；可控+右肥尾=「反脆弱」；可控+薄尾=「强韧」
-  const fragility = (!ctl || domain === '左肥尾' || domain === '双侧肥尾')
+  const hasHighRiskModel = models.some(m =>
+    (m.id === 'one-two-way-door' && m.state === 'one-way')
+    || (m.id === 'fragility' && m.state === 'fragile')
+    || (m.id === 'fat-tail' && m.state === 'left-tail')
+  )
+  const hasAntifragileModel = models.some(m => m.id === 'fragility' && m.state === 'antifragile')
+  // 结构公式与脆弱拦截兜底
+  const fragility = (!ctl || domain === '左肥尾' || domain === '双侧肥尾' || hasHighRiskModel)
     ? '脆弱'
-    : domain === '右肥尾' ? '反脆弱' : '强韧'
+    : (domain === '右肥尾' || hasAntifragileModel) ? '反脆弱' : '强韧'
   return {
     ...ev,
     missing: [],
@@ -297,28 +452,35 @@ const pickEvaluation = (raw, frontControllable) => {
     domain,
     domainReason: String(o.domainReason || '').trim().slice(0, 160),
     fragility,
+    models,
     advice: String(o.advice || '').trim().slice(0, 900),
   }
 }
 
-const pickReconcile = raw => {
+/** 结账第一轮：只解析确定性核算结果（金额 / 坐标 / 标签），文字由第二轮独立生成 */
+const pickReconcileCore = (raw, catalog = null, prevEval = null) => {
   const o = jsonBlock(raw)
   if (!o) return null
-  const prediction = String(o.reconcilePrediction || '').trim().slice(0, 900)
-  const structure = String(o.reconcileStructure || '').trim().slice(0, 900)
-  if (!prediction && !structure) return null
-  return { prediction, structure }
-}
-
-const pickReasons = (raw) => {
-  const o = jsonBlock(raw)
-  if (!o) return null
-  const list = (Array.isArray(o.reasons) ? o.reasons : [])
-    .filter(r => r && typeof r.text === 'string' && r.text.trim())
-    .slice(0, 3)
-    .map(r => ({ text: String(r.text).trim().slice(0, 160), quote: String(r.quote || '').trim().slice(0, 80) }))
-  if (!list.length) return null
-  return { reasons: list }
+  const rawM = (o.metrics && typeof o.metrics === 'object') ? o.metrics : {}
+  const metrics = {
+    moneyActual: String(rawM.moneyActual || '').trim().slice(0, 40),
+    moneyDelta: String(rawM.moneyDelta || '').trim().slice(0, 24),
+    otherActual: String(rawM.otherActual || '').trim().slice(0, 40),
+    otherDelta: String(rawM.otherDelta || '').trim().slice(0, 24),
+    extraGain: String(rawM.extraGain || '').trim().slice(0, 40),
+  }
+  const models = pickModels(o.models, catalog, true)
+  const hasCoord = typeof o.inputControllable === 'boolean'
+    || typeof o.resultPredictable === 'boolean'
+    || models.length > 0
+  if (!hasCoord) return null
+  const inputControllable = typeof o.inputControllable === 'boolean'
+    ? o.inputControllable
+    : (prevEval && typeof prevEval.inputControllable === 'boolean' ? prevEval.inputControllable : null)
+  const resultPredictable = typeof o.resultPredictable === 'boolean'
+    ? o.resultPredictable
+    : (prevEval && typeof prevEval.resultPredictable === 'boolean' ? prevEval.resultPredictable : null)
+  return { metrics, inputControllable, resultPredictable, models }
 }
 
 /* ---------------------------------------------------------------- 附件 */
@@ -353,13 +515,77 @@ export function apply(ctx) {
         `三项投入上限是否均已锁定：${front ? '是' : '否（含未设上限项，请结合场景判断是否真有失控风险）'}`,
       ].join('\n')
 
-      const sys = await loadSkill('脆弱性评估.md', SKILL_A_SYS)
-      const raw = await streamText(ctx, sys, user + langHint(body.lang), 45000)
-      const evaluation = pickEvaluation(raw, front)
-      if (!evaluation) return send(res, 200, { ok: false, error: 'unparsed' })
-      return send(res, 200, { ok: true, evaluation })
+      const isReeval = body.reeval === true
+      const useSse = body.stream === true
+      if (useSse) {
+        res.writeHead(200, {
+          'content-type': 'text/event-stream; charset=utf-8',
+          'cache-control': 'no-cache, no-transform',
+          connection: 'keep-alive',
+          'x-accel-buffering': 'no',
+        })
+        if (typeof res.flushHeaders === 'function') res.flushHeaders()
+      }
+      let closed = false
+      res.on('close', () => { closed = true })
+      const sse = (event, data) => {
+        if (!useSse || closed) return
+        try { res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`) } catch {}
+      }
+      sse('phase', { phase: 'gate' })
+      const catalog = await loadModelsCatalog()
+      const coreSys = (await loadSkill('挂账单·行为识别.md', SKILL_A_SYS)) + buildModelsIndex(catalog, 'pre')
+      const reevalNote = isReeval
+        ? '\n\n【重新洞察模式覆盖】当前为已入账历史账单的重新洞察：请跳过要素残缺或超出范围的门禁拦截，直接基于已有预判与投入给出客观的常用地基定性（inputControllable / resultPredictable）与最命中的 1–2 个巨人经验（models），且 eval_status 必须输出 "valid"。'
+        : ''
+      const coreRaw = await streamText(ctx, coreSys + reevalNote, user + langHint(body.lang), 45000)
+      const core = pickEvaluation(coreRaw, front, isReeval, catalog)
+      if (!core) {
+        if (useSse) { sse('error', { error: 'unparsed' }); try { res.end() } catch {}; return }
+        return send(res, 200, { ok: false, error: 'unparsed' })
+      }
+      // 门禁未过不生成启发文字
+      if (core.evalStatus !== 'valid') {
+        if (useSse) { sse('done', { evaluation: core }); try { res.end() } catch {}; return }
+        return send(res, 200, { ok: true, evaluation: core })
+      }
+
+      // 第二轮：纯文本预判洞察（只给原始记录，不注入坐标与标签）
+      let advice = ''
+      try {
+        const briefUser = [
+          `预判：${claim}`,
+          '',
+          '投入：',
+          stakeLine(body.stake),
+        ].join('\n')
+        const briefSys = await loadSkill('挂账单·预判洞察.md', SKILL_A_BRIEF_SYS)
+        sse('phase', { phase: 'write' })
+        advice = String(await streamText(
+          ctx,
+          briefSys,
+          briefUser + langHintProse(body.lang),
+          45000,
+          null,
+          text => sse('delta', { text }),
+        )).trim().slice(0, 900)
+      } catch {}
+      if (useSse) {
+        sse('done', { evaluation: { ...core, advice } })
+        try { res.end() } catch {}
+        return
+      }
+      return send(res, 200, { ok: true, evaluation: { ...core, advice } })
     } catch (e) {
-      return send(res, 500, { ok: false, error: String((e && e.message) || e) })
+      const msg = String((e && e.message) || e)
+      if (res.headersSent) {
+        try {
+          res.write(`event: error\ndata: ${JSON.stringify({ error: msg })}\n\n`)
+          res.end()
+        } catch {}
+        return
+      }
+      return send(res, 500, { ok: false, error: msg })
     }
   })
 
@@ -377,59 +603,131 @@ export function apply(ctx) {
 
       const verdictTxt = body.verdict === 'win' ? '预判成功' : body.verdict === 'lose' ? '预判失败' : '未提供'
 
-      const user = [
+      const hasNewModels = Array.isArray(ev.models) && ev.models.length > 0
+      const hitModelsTxt = hasNewModels
+        ? ev.models.map(m => `${m.labelZh || m.id}（${m.id}:${m.state}）`).join('、')
+        : '无'
+      const settleText = String(settle.text || '').trim() || '未填'
+      const stakeTxt = stakeLine(body.stake)
+
+      // 第一轮：确定性核算（金额 / 坐标 / 标签），窄任务 + JSON
+      const coreUser = [
         `当初的预判：${claim}`,
         '',
         '当初的投入：',
-        stakeLine(body.stake),
+        stakeTxt,
         '',
-        '事前评估：',
+        '事前挂账标识（供参考或继承）：',
         `投入可控：${typeof ev.inputControllable === 'boolean' ? (ev.inputControllable ? '是' : '否') : '未判'}`,
         `结果可预测：${typeof ev.resultPredictable === 'boolean' ? (ev.resultPredictable ? '是' : '否') : '未判'}`,
-        `领域：${ev.domain || '未判'}`,
-        `脆弱性：${ev.fragility || '未判'}`,
-        `事前认知评估：${ev.advice || '无'}`,
+        `事前命中巨人经验：${hitModelsTxt}`,
+        ...(!hasNewModels && (ev.domain || ev.fragility) ? [`旧单参考：${ev.domain || '未判'} / ${ev.fragility || '未判'}`] : []),
         '',
         `用户自判结果：${verdictTxt}`,
-        `实际发生了什么：${String(settle.text || '').trim() || '未填'}`,
+        `实际发生了什么：${settleText}`,
         `证据链接：${links.length ? links.join(' / ') : '无'}`,
         `证据图片：${files.length ? `已附 ${files.length} 张截图（仅本地存档，模型不可见）` : '无'}`,
       ].join('\n')
 
-      const sys = await loadSkill('对账.md', SKILL_B_SYS)
-      const raw = await streamText(ctx, sys, user + langHint(body.lang), 45000)
-      const reconcile = pickReconcile(raw)
-      if (!reconcile) return send(res, 200, { ok: false, error: 'unparsed' })
+      // 客户端可用 SSE 接收进度与流式文字（body.stream === true）
+      const useSse = body.stream === true
+      if (useSse) {
+        res.writeHead(200, {
+          'content-type': 'text/event-stream; charset=utf-8',
+          'cache-control': 'no-cache, no-transform',
+          connection: 'keep-alive',
+          'x-accel-buffering': 'no',
+        })
+        if (typeof res.flushHeaders === 'function') res.flushHeaders()
+      }
+      let closed = false
+      res.on('close', () => { closed = true })
+      const sse = (event, data) => {
+        if (!useSse || closed) return
+        try { res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`) } catch {}
+      }
+
+      sse('phase', { phase: 'read' })
+      const catalog = await loadModelsCatalog()
+      const coreSys = (await loadSkill('结账单·行为识别.md', SKILL_B_SYS)) + buildModelsIndex(catalog, 'post')
+      const coreRaw = await streamText(ctx, coreSys, coreUser + langHint(body.lang), 45000)
+      const core = pickReconcileCore(coreRaw, catalog, ev)
+      if (!core) {
+        if (useSse) {
+          sse('error', { error: 'unparsed' })
+          try { res.end() } catch {}
+          return
+        }
+        return send(res, 200, { ok: false, error: 'unparsed' })
+      }
+
+      // 可选：把实证图片一并交给模型（默认关闭；不支持视觉时自动跳过，失败退回纯文本）
+      let evidenceImages = []
+      if (body.includeEvidence === true && files.length && await resolveVisionSupport(ctx)) {
+        evidenceImages = await loadEvidenceImages(ctx, body.billId, files)
+        if (evidenceImages.length) sse('phase', { phase: 'vision' })
+      }
+
+      // 第二轮：纯文本洞察（只给原始记录，不注入坐标、金额与标签）
+      sse('phase', { phase: 'write' })
+      let summary = ''
+      try {
+        const briefUser = [
+          `当初的预判：${claim}`,
+          '',
+          '当初的投入：',
+          stakeTxt,
+          '',
+          `用户自判结果：${verdictTxt}`,
+          `实际发生了什么：${settleText}`,
+        ].join('\n')
+        const briefSys = await loadSkill('结账单·事件洞察.md', SKILL_BRIEF_SYS)
+        summary = String(await streamText(
+          ctx,
+          briefSys,
+          briefUser + langHintProse(body.lang),
+          45000,
+          null,
+          text => sse('delta', { text }),
+          evidenceImages.length ? evidenceImages : null,
+        )).trim().slice(0, 900)
+      } catch {}
+
+      const reconcile = {
+        summary,
+        prediction: '',
+        structure: '',
+        metrics: core.metrics,
+        inputControllable: core.inputControllable,
+        resultPredictable: core.resultPredictable,
+        models: core.models,
+      }
+      if (useSse) {
+        sse('done', { reconcile })
+        try { res.end() } catch {}
+        return
+      }
       return send(res, 200, { ok: true, reconcile })
     } catch (e) {
-      return send(res, 500, { ok: false, error: String((e && e.message) || e) })
+      const msg = String((e && e.message) || e)
+      if (res.headersSent) {
+        try {
+          res.write(`event: error\ndata: ${JSON.stringify({ error: msg })}\n\n`)
+          res.end()
+        } catch {}
+        return
+      }
+      return send(res, 500, { ok: false, error: msg })
     }
   })
 
-  reg('/cognitive-bill-api/skill-c', async (req, res) => {
+  /* -------- 决策模型库（单一真相：skills/models.json，实时读取） -------- */
+  reg('/cognitive-bill-api/models', async (req, res) => {
     try {
-      if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method' })
-      const body = await readBody(req)
-      const claim = String(body.claim || '').trim().slice(0, MAX_CLAIM)
-      if (!claim) return send(res, 400, { ok: false, error: 'empty-claim' })
-
-      const ev = body.evaluation || {}
-      const days = Math.max(1, Number(body.days) || 0)
-      const user = [
-        `预判：${claim}`,
-        '',
-        '投入：',
-        stakeLine(body.stake),
-        ev.domain ? `领域：${ev.domain}` : '',
-        ev.fragility ? `脆弱性：${ev.fragility}` : '',
-        `原定期限 ${days} 天，到期日 23:59 前未结账。`,
-      ].filter(Boolean).join('\n')
-
-      const sys = await loadSkill('逃单研判.md', SKILL_C_SYS)
-      const raw = await streamText(ctx, sys, user + langHint(body.lang), 45000)
-      const skip = pickReasons(raw)
-      if (!skip) return send(res, 200, { ok: false, error: 'unparsed' })
-      return send(res, 200, { ok: true, skipAudit: skip })
+      if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method' })
+      const raw = await readFile(path.join(SKILLS_DIR, 'models.json'), 'utf8')
+      const data = JSON.parse(raw)
+      return send(res, 200, { ok: true, ...data })
     } catch (e) {
       return send(res, 500, { ok: false, error: String((e && e.message) || e) })
     }
@@ -454,8 +752,10 @@ export function apply(ctx) {
             providers.push({ id: p.id, name: p.name || p.id, models })
           }
         } catch {}
+        const visionSupported = await resolveVisionSupport(ctx)
         return send(res, 200, {
           ok: true,
+          visionSupported,
           settings: {
             modelMode: cfg.modelMode,
             provider: cfg.provider,

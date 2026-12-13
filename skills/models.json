@@ -1,0 +1,1713 @@
+{
+  "version": 4,
+  "groups": [
+    {
+      "key": "env",
+      "zh": "进环境",
+      "en": "Environment"
+    },
+    {
+      "key": "risk",
+      "zh": "担风险",
+      "en": "Risk"
+    },
+    {
+      "key": "cost",
+      "zh": "付代价",
+      "en": "Cost"
+    },
+    {
+      "key": "learn",
+      "zh": "得认知",
+      "en": "Learning"
+    },
+    {
+      "key": "other",
+      "zh": "其他",
+      "en": "Other"
+    }
+  ],
+  "base": {
+    "id": "decision-quad",
+    "zh": {
+      "name": "决策四象限",
+      "tag": "投入可控 × 结果可预测",
+      "source": "弗兰克·奈特《风险、不确定性与利润》(1921) · 边界控制框架",
+      "one": "每笔账单常驻底座，用来观察你长期处在稳健区、试错区还是失控区。",
+      "lead": "所有行动先落在这张二维底座上：横轴看投入上限有没有锁住，纵轴看结果是否处于已知可预测区间。单看一笔定底线，攒够几十笔就能照出你的真实行动分布。",
+      "triggers": [
+        "每一笔进入账单的有效预判都会落位四象限，作为复盘看板的统一主坐标",
+        "投入不可控时无论结果能否预测，都优先触发风险边界警示"
+      ],
+      "exclusions": [
+        "结果不可预测本身不是坏事：小成本试错（投入可控 × 结果不可预测）往往是最有认知增量的探索区"
+      ],
+      "posCase": {
+        "title": "小成本试错：花 200 元买 3 节体能体验课测试能否坚持下班锻炼",
+        "desc": "金钱与时间上限清晰，结果取决于身体适配与作息反馈，落在「投入可控 · 结果不可预测」探索象限。"
+      },
+      "negCase": {
+        "title": "高风险失控：不设修改上限接非标大单，或未核验便交出对外发声权",
+        "desc": "代价边界失守且结果不可控，落在「投入不可控 · 结果不可预测」红区。"
+      },
+      "aiRule": "每笔有效预判必须结合场景客观判定 inputControllable 与 resultPredictable：既不因某项填了不确定就机械判不可控，也不因写了无需现金就无视对外信誉或无底洞返工。"
+    },
+    "en": {
+      "name": "Decision Quadrant",
+      "tag": "Capped Input × Predictable Outcome",
+      "source": "Frank Knight, Risk, Uncertainty, and Profit (1921) · Boundary Control",
+      "one": "Base coordinate on every bill, mapping whether you operate in steady execution, bounded trials, or uncapped risk.",
+      "lead": "Every valid bill maps onto two axes: whether downside input is truly capped, and whether the outcome falls within a predictable range. Across dozens of bills, this exposes your real decision posture.",
+      "triggers": [
+        "Applied to every valid bill as the stable primary coordinate of the Review dashboard",
+        "Uncapped downside triggers a risk warning regardless of outcome predictability"
+      ],
+      "exclusions": [
+        "Unpredictable outcomes are not inherently bad—bounded low-cost trials are often where real learning happens"
+      ],
+      "posCase": {
+        "title": "Bounded trial: paying $30 for 3 evening fitness drop-ins to test adherence",
+        "desc": "Downside is capped while personal energy response is uncertain—cleanly placed in Capped × Unpredictable."
+      },
+      "negCase": {
+        "title": "High-risk zone: unlimited revision scope or delegating public speech without review",
+        "desc": "Both downside and outcome are out of control—placed in Uncapped × Unpredictable."
+      },
+      "aiRule": "Judge inputControllable and resultPredictable from context: never auto-flag low-risk uncapped time as uncontrollable, and never ignore irreversible reputation or open-ended rework traps."
+    },
+    "states": [
+      {
+        "key": "cc",
+        "tone": "ink",
+        "zh": {
+          "label": "稳健执行",
+          "caption": "投入可控 · 结果可预测：熟手常规动作，重点守住效率与纪律。"
+        },
+        "en": {
+          "label": "Steady",
+          "caption": "Capped input & predictable outcome: familiar execution where discipline matters most."
+        }
+      },
+      {
+        "key": "cu",
+        "tone": "green",
+        "zh": {
+          "label": "小成本试错",
+          "caption": "投入可控 · 结果不可预测：输得起的探索区，最适合检验新认知。"
+        },
+        "en": {
+          "label": "Bounded Trial",
+          "caption": "Capped input & unpredictable outcome: affordable exploration with high learning value."
+        }
+      },
+      {
+        "key": "uc",
+        "tone": "amber",
+        "zh": {
+          "label": "边界缺失",
+          "caption": "投入不可控 · 结果可预测：事情熟悉但没锁止损，容易拖成时间/精力黑洞。"
+        },
+        "en": {
+          "label": "Missing Cap",
+          "caption": "Uncapped input & predictable outcome: familiar work without a stop-loss boundary."
+        }
+      },
+      {
+        "key": "uu",
+        "tone": "red",
+        "zh": {
+          "label": "高风险失控",
+          "caption": "投入不可控 · 结果不可预测：既没退路又没把握，最容易酿成不可逆损失。"
+        },
+        "en": {
+          "label": "High Risk",
+          "caption": "Uncapped input & unpredictable outcome: exposed to irreversible downside."
+        }
+      }
+    ]
+  },
+  "models": [
+    {
+      "id": "fat-tail",
+      "group": "env",
+      "stages": [
+        "pre",
+        "post"
+      ],
+      "tone": "mid",
+      "zh": {
+        "name": "薄尾与肥尾",
+        "source": "塔勒布《黑天鹅》(2007) · 极值分布（平均斯坦 vs 极端斯坦）",
+        "one": "结果锁在均值附近，还是由极少数极端事件决定全局",
+        "lead": "区分你面对的世界是「平均斯坦」（单次极值改变不了大盘的薄尾），还是「极端斯坦」（极少数大赢或一次清零决定全局的肥尾）。",
+        "triggers": [
+          "先查是否存在一次致命的左肥尾（加杠杆爆仓、主号封禁、资金链断裂、法律违约）",
+          "再查是否具备脱离线性工时、可规模爆发的右肥尾标的"
+        ],
+        "exclusions": [
+          "按工时交付、单客定制、个人日常整理均属薄尾，不要强贴肥尾标签"
+        ],
+        "posCase": {
+          "title": "真左肥尾：加三倍融资杠杆买单只高波动个股博短期反弹",
+          "desc": "平时顺风可能小赚，但只要撞上一次连续跌停就触发强平，本金直接归零。"
+        },
+        "negCase": {
+          "title": "误判反例：把今年每月的家庭消费账单重新分类汇总",
+          "desc": "结果上限清晰且不会发生极端波动，属典型薄尾。"
+        },
+        "aiRule": "左尾检查优先于右尾；寻常有上限的行动归为薄尾是完全正常的状态，无需强行套用肥尾。"
+      },
+      "en": {
+        "name": "Thin vs Fat Tails",
+        "source": "Nassim Taleb, The Black Swan (2007) · Mediocristan vs Extremistan",
+        "one": "Are outcomes clustered near an average, or dominated by rare extreme events?",
+        "lead": "Distinguish thin-tailed domains (bounded linear returns) from fat-tailed domains where a single ruinous event (left tail) or breakout hit (right tail) dominates the whole result.",
+        "triggers": [
+          "Check first for ruinous left-tail exposure (leverage liquidation, account ban, insolvency, legal breach)",
+          "Check next for scalable right-tail upside decoupled from linear hours"
+        ],
+        "exclusions": [
+          "Hourly labor, single-client custom work, and personal organizing are thin-tailed"
+        ],
+        "posCase": {
+          "title": "Left fat tail: buying a volatile single stock on 3x margin for a short rebound",
+          "desc": "Small gains look routine until one sharp drop triggers forced liquidation and wipes out principal."
+        },
+        "negCase": {
+          "title": "False positive: recategorizing this year's monthly household budget",
+          "desc": "Tightly bounded outcome with no extreme swings—a classic thin-tailed task."
+        },
+        "aiRule": "Screen for ruinous left tails before right tails; classify bounded personal efficiency tasks as thin-tailed."
+      },
+      "states": [
+        {
+          "key": "thin",
+          "tone": "ink",
+          "zh": {
+            "label": "薄尾",
+            "caption": "结果集中在可预估区间，单次极好或极坏都不改全局。"
+          },
+          "en": {
+            "label": "Thin Tail",
+            "caption": "Outcomes cluster tightly; no single event dominates the total."
+          }
+        },
+        {
+          "key": "right-tail",
+          "tone": "green",
+          "zh": {
+            "label": "右肥尾",
+            "caption": "左侧截断、右侧拖长尾：极少数命中带来绝大部分复利回报。"
+          },
+          "en": {
+            "label": "Right Fat Tail",
+            "caption": "Truncated downside with an open-ended right tail of breakout upside."
+          }
+        },
+        {
+          "key": "left-tail",
+          "tone": "red",
+          "zh": {
+            "label": "左肥尾",
+            "caption": "平时小赢封顶，但左侧藏着极少数足以致命的清零风险。"
+          },
+          "en": {
+            "label": "Left Fat Tail",
+            "caption": "Capped routine gains hiding a rare but ruinous downside shock."
+          }
+        }
+      ]
+    },
+    {
+      "id": "second-order",
+      "group": "env",
+      "stages": [
+        "pre",
+        "post"
+      ],
+      "tone": "mid",
+      "zh": {
+        "name": "二阶效应",
+        "source": "弗雷德里克·巴斯夏 (1850《看得见的与看不见的》) · 霍华德·马克斯",
+        "one": "不止看第一步直接反应，多问一步对方会怎么反向出招",
+        "lead": "一阶思维只看动作引发的直接好处，二阶思维多看一步：外部的客户、同行、同事或平台不是静止靶子，拿到你的动作后，他们下一步会怎么反向应对？",
+        "triggers": [
+          "动作面向外部博弈对手（公开降价、发争议对比、公开摊牌、规则套利、职场表态）"
+        ],
+        "exclusions": [
+          "纯个人闭环练习或单机工具配置，不存在会反向出招的对手盘，绝不触发"
+        ],
+        "posCase": {
+          "title": "典型触发：新开咖啡店直接全场半价一个月，想靠低价把隔壁老店客流全抢过来",
+          "desc": "一阶是排长队抢客，二阶是隔壁被迫跟进打价格战，且引来的羊毛客一恢复原价就流失。"
+        },
+        "negCase": {
+          "title": "排除场景：自己在家每天练 20 分钟盲打提升打字速度",
+          "desc": "没有外部博弈对手，不触发二阶效应。"
+        },
+        "aiRule": "仅当存在明确外部博弈方时，平实补一句对方最可能采取的反向应对，不凭空编造阴谋论。"
+      },
+      "en": {
+        "name": "Second-Order Effects",
+        "source": "Frédéric Bastiat (1850) · Howard Marks",
+        "one": "Look past the first reaction—how will the other side respond next?",
+        "lead": "First-order thinking stops at the immediate upside. Second-order thinking remembers that clients, competitors, and platforms are active players who adapt to your move.",
+        "triggers": [
+          "Moves aimed at external counterparties: price cuts, public callouts, public comparisons, or rule arbitrage"
+        ],
+        "exclusions": [
+          "Solo practice or local tooling with no active counterparty"
+        ],
+        "posCase": {
+          "title": "Classic hit: launching a cafe at 50% off for a month to capture the rival shop's regulars",
+          "desc": "First-order brings lines; second-order triggers a price war and attracts bargain hunters who vanish at full price."
+        },
+        "negCase": {
+          "title": "Excluded: practicing touch-typing 20 minutes a day at home",
+          "desc": "No reactive counterparty exists."
+        },
+        "aiRule": "Only when an active counterparty exists, note the most plausible counter-move without inventing drama."
+      },
+      "states": [
+        {
+          "key": "rebound",
+          "tone": "mid",
+          "zh": {
+            "label": "二阶反噬",
+            "caption": "外部对手盘不是静止靶子，动作落地后可能触发对方反向策略。"
+          },
+          "en": {
+            "label": "Counter-Move",
+            "caption": "Counterparties react—your move may trigger an unintended second-step response."
+          }
+        }
+      ]
+    },
+    {
+      "id": "incentives",
+      "group": "env",
+      "stages": [
+        "pre"
+      ],
+      "tone": "red",
+      "zh": {
+        "name": "激励与委托代理",
+        "source": "Jensen & Meckling (1976) · 塔勒布《非对称风险》Skin in the Game",
+        "one": "看给你建议或合作的人，做错时他自己要不要承担代价",
+        "lead": "决定别人怎么干活的往往不是他的口头承诺，而是他的利益结构：如果做成了他分红、做砸了全由你兜底，就要在行动前看清双方代价是否对齐。",
+        "triggers": [
+          "社交合作、付费咨询/买课、外包委托、听他人推荐买单等涉及「第三方利益结构」的场景"
+        ],
+        "exclusions": [
+          "完全由自己独立操作、不涉及第三方代理或建议采纳的账单不触发"
+        ],
+        "posCase": {
+          "title": "典型触发：听销售强烈推荐，交固定服务费外包一套承诺包起量的代运营",
+          "desc": "对方稳收服务费，起不起量风险全在你身上，激励结构天然错位。"
+        },
+        "negCase": {
+          "title": "排除场景：自己动手重新规划家庭每周采购清单",
+          "desc": "不存在第三方委托代理关系。"
+        },
+        "aiRule": "当预判依赖第三方代办、合作分成或采纳利益相关方建议时，点明对方是否承担做错的代价。"
+      },
+      "en": {
+        "name": "Incentives & Skin in the Game",
+        "source": "Jensen & Meckling (1976) · Nassim Taleb, Skin in the Game",
+        "one": "Does the person advising or executing share the downside if it fails?",
+        "lead": "Outcomes follow incentives more than promises. Whenever an advisor, agency, or partner collects fees upfront while you bear 100% of failure risk, inspect the misalignment first.",
+        "triggers": [
+          "Outsourcing, paid advice, revenue-share partnerships, or acting on an interested party's recommendation"
+        ],
+        "exclusions": [
+          "Solo actions with no third-party agent or advisor"
+        ],
+        "posCase": {
+          "title": "Classic hit: paying a flat retainer to an agency promising viral growth",
+          "desc": "They collect the fee either way while you carry all downside risk."
+        },
+        "negCase": {
+          "title": "Excluded: reorganizing your weekly household grocery list",
+          "desc": "No principal-agent gap exists."
+        },
+        "aiRule": "When relying on third-party execution or advice, highlight whether that party shares the downside if wrong."
+      },
+      "states": [
+        {
+          "key": "misaligned",
+          "tone": "red",
+          "zh": {
+            "label": "激励错位",
+            "caption": "对方收益与你的风险未绑定，做错代价主要由你独自承担。"
+          },
+          "en": {
+            "label": "Misaligned",
+            "caption": "The other party captures upside or fees while you absorb the downside."
+          }
+        }
+      ]
+    },
+    {
+      "id": "base-rate",
+      "group": "env",
+      "stages": [
+        "pre"
+      ],
+      "tone": "amber",
+      "zh": {
+        "name": "基准率忽略",
+        "source": "丹尼尔·卡尼曼 & 阿莫斯·特沃斯基 (1973) · 外部视角法则",
+        "one": "只盯着自己这单的内部故事，忽略同类事情在现实里的历史成功率",
+        "lead": "人做预判时天然偏好「内部视角」（觉得准备充分、这次不一样），却常跳过最朴素的「外部视角」：同类动作在大多数人身上通常有多大概率成。",
+        "triggers": [
+          "预判给出极高成功预期，但所处领域（冷启动获客、新品首发、跨行求职、高频习惯养成）客观历史成功率很低",
+          "仅凭自身热情或局部顺畅，默认自己会成为极少数例外"
+        ],
+        "exclusions": [
+          "成熟常规事务或已有自身多次历史记录打底的预判不触发",
+          "只涉及工期和预算低估时优先用「规划谬误」"
+        ],
+        "posCase": {
+          "title": "忽略基准率：首篇长文零粉丝基础，预判发布一周内自然带来 20 个付费咨询",
+          "desc": "只看内容打磨的内部视角，忽略冷启动自然转化的真实基准率。"
+        },
+        "negCase": {
+          "title": "锚定外部视角：参考过往 5 篇转化率 0.5%，本篇目标定为测试 2–3 个有效线索",
+          "desc": "以历史基准率校准预期，不触发偏误。"
+        },
+        "aiRule": "挂账事前发现高估成功概率、仅靠内部叙事推演而忽略同类客观基准率时触发；单纯工期超支归规划谬误。"
+      },
+      "en": {
+        "name": "Base Rate Neglect",
+        "source": "Kahneman & Tversky (1973) · Outside View",
+        "one": "Over-relying on your inside story while ignoring how often similar bets actually succeed.",
+        "lead": "People naturally judge from the inside view—focusing on effort and uniqueness—while skipping the outside view of real historical odds.",
+        "triggers": [
+          "High confidence in low-base-rate arenas (cold outreach, new launches, habit overhauls) without historical backing",
+          "Assuming personal preparation automatically overrides typical market odds"
+        ],
+        "exclusions": [
+          "Routine tasks backed by prior personal data",
+          "Pure time or budget underestimation belongs to Planning Fallacy"
+        ],
+        "posCase": {
+          "title": "Inside-view optimism: expecting 20 paid leads from a first post with zero audience",
+          "desc": "Ignores realistic cold-start conversion base rates."
+        },
+        "negCase": {
+          "title": "Calibrated bet: using past 0.5% conversion to target 2–3 qualified leads",
+          "desc": "Anchored in outside-view history."
+        },
+        "aiRule": "Trigger pre-action when success odds ignore historical base rates; use Planning Fallacy for pure schedule/budget slippage."
+      },
+      "states": [
+        {
+          "key": "ignored",
+          "tone": "amber",
+          "zh": {
+            "label": "忽略基准",
+            "caption": "偏重自身内部叙事，未用同类现实成功率校准预期。"
+          },
+          "en": {
+            "label": "Base Ignored",
+            "caption": "Forecast leans on inside story rather than historical base rates."
+          }
+        }
+      ]
+    },
+    {
+      "id": "one-two-way-door",
+      "group": "risk",
+      "stages": [
+        "pre",
+        "post"
+      ],
+      "tone": "red",
+      "zh": {
+        "name": "单向门与双向门",
+        "source": "不可逆投资理论（Dixit & Pindyck, 1994）· 贝索斯决策框架",
+        "one": "走错后能不能原路撤回，还是跨过去就没有退路",
+        "lead": "行动前先判断可逆性：走进去不对劲还能低成本退出的双向门适合快试；跨过去就没有撤回键的单向门，必须在动身前锁死最坏代价。",
+        "triggers": [
+          "行动涉及对外发消息、公开发表、公开撕破脸、签不可撤合约、动用大比例资金或交出账号代理权",
+          "投入栏表面填「无需现金 / 1 天 / 无隐性消耗」，但实际存在无法撤回的外部后果"
+        ],
+        "exclusions": [
+          "纯本地、内部、随时可卸载删除回滚的尝试不渲染单向门焦虑",
+          "不能因为「时间花了回不来」就把所有普通花时间的事判成单向门"
+        ],
+        "posCase": {
+          "title": "真单向门：在几百人行业大群实名公开点名批评某合作方",
+          "desc": "话一发出去就被截图留痕，合作关系与个人口碑瞬间受损，删消息也撤不回。"
+        },
+        "negCase": {
+          "title": "误判反例：花半天本地试用一款新笔记软件",
+          "desc": "不好用随时删掉退回原工具，不牵连外部他人，属典型双向门。"
+        },
+        "aiRule": "平视观察动作是否牵涉外部不可撤销后果（信任、主号、合约、大额现金）；若属于单向门则直接点明不可逆边界与投入落差，若纯本地可回滚则坦然标为双向门。"
+      },
+      "en": {
+        "name": "One-Way vs Two-Way Doors",
+        "source": "Irreversible Investment Theory (Dixit & Pindyck, 1994) · Bezos Framework",
+        "one": "Can you walk back out cheaply if wrong, or is there no undo button?",
+        "lead": "Check reversibility before acting: two-way doors merit fast, light trials; one-way doors carry irreversible external consequences and require strict worst-case guards.",
+        "triggers": [
+          "Public speech, naming-and-shaming, client messaging, binding contracts, major capital commitment, or delegated account authority",
+          "Inputs claim 'no cash / no hidden cost' while the action exposes irreversible external trust"
+        ],
+        "exclusions": [
+          "Local, private experiments that can be deleted or rolled back anytime",
+          "Do not label every routine time expense a one-way door just because hours cannot be refunded"
+        ],
+        "posCase": {
+          "title": "True one-way door: publicly calling out a partner by name in a 500-person industry group",
+          "desc": "Screenshots travel immediately; deleting the message cannot restore burned trust or reputation."
+        },
+        "negCase": {
+          "title": "False positive: testing a local note app for half a day",
+          "desc": "Uninstall anytime with zero external fallout—a textbook two-way door."
+        },
+        "aiRule": "Check for irreversible external fallout (reputation, main account, contracts, major cash). Flag the mismatch if the user logged zero hidden cost."
+      },
+      "states": [
+        {
+          "key": "two-way",
+          "tone": "green",
+          "zh": {
+            "label": "双向门",
+            "caption": "走进去不对劲，可低成本原路退回，适合先跑小步验证。"
+          },
+          "en": {
+            "label": "Two-Way Door",
+            "caption": "Reversible at low cost—ideal for fast, lightweight trials."
+          }
+        },
+        {
+          "key": "one-way",
+          "tone": "red",
+          "zh": {
+            "label": "单向门",
+            "caption": "跨过去没有撤回键：对外表态、核心信任或合约一旦受损难以复原。"
+          },
+          "en": {
+            "label": "One-Way Door",
+            "caption": "No undo button: public commitments, trust, or contracts cannot simply be rolled back."
+          }
+        }
+      ]
+    },
+    {
+      "id": "fragility",
+      "group": "risk",
+      "stages": [
+        "pre",
+        "post"
+      ],
+      "tone": "green",
+      "zh": {
+        "name": "脆弱与反脆弱",
+        "source": "纳西姆·塔勒布《反脆弱》(2012) · 延森不等式",
+        "one": "误差一来是受伤暴增，还是下行封死且借波动放大",
+        "lead": "看收益函数对波动的弯曲方向：误差越大伤害呈非线性暴增是脆弱，输赢有界是强韧，下行封死且能从试错波动中规模获益才是反脆弱。",
+        "triggers": [
+          "同时存在明显的「下行是否封死」与「上行是否存在无上限规模杠杆」博弈",
+          "涉及资金杠杆、主号安全、无上限返工，或面向大批外部受众的可复用产品/公开工具/内容测试"
+        ],
+        "exclusions": [
+          "「成本低 + 以后能复用」不等于反脆弱：个人可复用工具、脚本或基建沉淀应归强韧或复盘态「学习曲线：经验复利」，绝不判反脆弱",
+          "日常常规小事禁止为好听而滥发「反脆弱」"
+        ],
+        "posCase": {
+          "title": "真反脆弱：花周末两天把常做的数据清洗做成开源免费小工具发布",
+          "desc": "做砸最多损失两天时间；一旦被外部同行用起来，能零边际成本持续带来反馈与合作机会。"
+        },
+        "negCase": {
+          "title": "误判反例：自己花半天调好家里的路由器解决断网",
+          "desc": "学会了虽能以后再用，但收益天花板就是家里不断网，没有外部非线性放大空间，只属强韧。"
+        },
+        "aiRule": "反脆弱仅用于下行封死且具备外部规模复制或无上限上行的结构；输得起、收益有清晰天花板的个人效率工具与寻常行动，坦然归为强韧即可。"
+      },
+      "en": {
+        "name": "Fragile vs Antifragile",
+        "source": "Nassim Taleb, Antifragile (2012) · Jensen's Inequality",
+        "one": "Does volatility amplify harm non-linearly, stay bounded, or generate asymmetric upside?",
+        "lead": "Inspect the curvature of payoff under error and volatility: concave downside explosion is fragile, bounded payoff is robust, and capped downside with scalable upside from trials is antifragile.",
+        "triggers": [
+          "Clear asymmetry between downside cap and scalable, non-linear upside",
+          "Leverage, account/reputation exposure, open-ended rework, or scalable public tools/products"
+        ],
+        "exclusions": [
+          "Cheap + reusable does NOT equal antifragile: personal tooling, scripts, or infrastructure belong under Robust or post-event Learning Curve (Compounding), never Antifragile",
+          "Never hand out 'antifragile' as flattery for ordinary low-cost chores"
+        ],
+        "posCase": {
+          "title": "True antifragile: spending a weekend releasing a free open-source utility for a common chore",
+          "desc": "Downside caps at two days; if adopted externally, it scales reputation and opportunities at zero marginal cost."
+        },
+        "negCase": {
+          "title": "False positive: tuning your home router to stop Wi-Fi drops",
+          "desc": "Useful and reusable, yet upside caps at stable home Wi-Fi—this is robust, not antifragile."
+        },
+        "aiRule": "Reserve antifragile strictly for capped downside plus external scalable upside. Personal tooling and internal cleanup are robust at best."
+      },
+      "states": [
+        {
+          "key": "antifragile",
+          "tone": "green",
+          "zh": {
+            "label": "反脆弱",
+            "caption": "凸性曲线：下行被硬封死，跑通后具备规模复制或无天花板上行。"
+          },
+          "en": {
+            "label": "Antifragile",
+            "caption": "Convex payoff: capped downside with scalable, open-ended upside."
+          }
+        },
+        {
+          "key": "robust",
+          "tone": "ink",
+          "zh": {
+            "label": "强韧",
+            "caption": "平直有界：输得起、抗常规波动，收益与损失都在有限区间内。"
+          },
+          "en": {
+            "label": "Robust",
+            "caption": "Bounded payoff: withstands error within clear upper and lower bounds."
+          }
+        },
+        {
+          "key": "fragile",
+          "tone": "red",
+          "zh": {
+            "label": "脆弱",
+            "caption": "凹性曲线：一旦出错或遇波动，代价非线性放大甚至清零。"
+          },
+          "en": {
+            "label": "Fragile",
+            "caption": "Concave payoff: errors or shocks trigger disproportionate or ruinous loss."
+          }
+        }
+      ]
+    },
+    {
+      "id": "path-dependence",
+      "group": "risk",
+      "stages": [
+        "pre",
+        "post"
+      ],
+      "tone": "amber",
+      "zh": {
+        "name": "路径依赖",
+        "source": "保罗·戴维 (1985) · 布莱恩·阿瑟 (1989) · 锁定效应",
+        "one": "早期的一次选择是否会锁死后续的可选空间",
+        "lead": "一旦在早期绑定了某种底层架构、生态工具、长期合约或职业赛道，随着数据、习惯与周边关系不断堆叠，未来切换路线的成本会越来越高，即使后面出现更优选项也难以掉头。",
+        "triggers": [
+          "涉及底层工具迁移、长期绑定合约、核心技能/赛道选择、重资产配置或把全部数据压进封闭生态",
+          "表面是一次普通尝鲜，但后续切换和迁出成本会随时间滚雪球式放大"
+        ],
+        "exclusions": [
+          "随时可导出数据、零切换成本的一次性体验或短期消费不触发路径依赖"
+        ],
+        "posCase": {
+          "title": "典型触发：把过去五年的业务流程与历史档案全部迁入一款不支持导出源数据的封闭软件",
+          "desc": "初期用着顺手，一旦三年后涨价或停服，迁出成本极高，被迫长期受制于单一平台。"
+        },
+        "negCase": {
+          "title": "排除场景：周末试用一款支持纯文本本地存储的新编辑器",
+          "desc": "底层文件完全开放，随时可无缝换工具，不存在路径锁死。"
+        },
+        "aiRule": "当行动涉及长期生态绑定、高迁出成本或改变后续可选空间时触发；纯本地开放格式或随时可退的小试探不触发。"
+      },
+      "en": {
+        "name": "Path Dependence",
+        "source": "Paul David (1985) · W. Brian Arthur (1989) · Lock-in Effect",
+        "one": "Does an early choice gradually lock out better options down the road?",
+        "lead": "Early commitments to a closed platform, architecture, contract, or career track accumulate switching costs over time, making it increasingly expensive to pivot even when superior alternatives appear.",
+        "triggers": [
+          "Committing core data, workflows, long-term contracts, or career tracks to a high-switching-cost ecosystem",
+          "Actions that appear light today yet compound lock-in over months or years"
+        ],
+        "exclusions": [
+          "One-off trials or open-format tools with near-zero exit cost"
+        ],
+        "posCase": {
+          "title": "Classic hit: moving five years of records into a proprietary tool with no raw export",
+          "desc": "Convenient upfront, but future price hikes or shutdowns become painfully costly to escape."
+        },
+        "negCase": {
+          "title": "Excluded: trying a plain-Markdown local editor over the weekend",
+          "desc": "Files remain open and portable—zero lock-in."
+        },
+        "aiRule": "Trigger when the choice introduces lasting switching costs or ecosystem lock-in; exclude easily reversible open-format trials."
+      },
+      "states": [
+        {
+          "key": "locked-in",
+          "tone": "amber",
+          "zh": {
+            "label": "路径锁死",
+            "caption": "后续切换与迁出成本会随时间滚雪球放大，早期选型决定长期退路。"
+          },
+          "en": {
+            "label": "Locked In",
+            "caption": "Switching costs compound over time, narrowing future exit options."
+          }
+        }
+      ]
+    },
+    {
+      "id": "opportunity-cost",
+      "group": "cost",
+      "stages": [
+        "pre"
+      ],
+      "tone": "amber",
+      "zh": {
+        "name": "机会成本",
+        "source": "弗里德里希·冯·维塞尔 (1889/1914) · 经济学核心定律",
+        "one": "选了这件事，同时悄悄放弃掉的最优替代项是什么",
+        "lead": "一件事情的真实代价不只是账面上花掉的钱和时间，还包括你把这段精力压在这里时，被迫放弃的另一件更高确定性或更高回报的事。",
+        "triggers": [
+          "用户把大块连续时间（数天至数周）或稀缺现金投向「非核心支线 / 折腾工具 / 低紧迫优化」",
+          "原话里流露出「不花钱所以没成本」的错觉"
+        ],
+        "exclusions": [
+          "明确只需要 1–2 小时且不挤占关键节点的小试探，不强行说教机会成本"
+        ],
+        "posCase": {
+          "title": "典型触发：在求职面试冲刺周花 4 天折腾电脑桌面美化和快捷键配置",
+          "desc": "账面写着「无需现金」，真实代价是挤占了准备核心面试与刷题的关键窗口。"
+        },
+        "negCase": {
+          "title": "排除场景：周末午后花 1 小时试写一版新简历标题",
+          "desc": "时间短且无明显高优替代挤压，不必硬扯机会成本。"
+        },
+        "aiRule": "当数天以上连续精力投向支线时，从机会成本视角点出被同步置换掉的时间窗口，不替用户判断值不值得。"
+      },
+      "en": {
+        "name": "Opportunity Cost",
+        "source": "Friedrich von Wieser (1889/1914) · Core Economics",
+        "one": "What next-best option are you silently giving up by choosing this?",
+        "lead": "The true price of an action is not just out-of-pocket cash and hours, but the highest-value alternative you displace by spending your scarce attention here.",
+        "triggers": [
+          "Multi-day focus or scarce cash directed toward low-urgency side tweaks or tool tinkering",
+          "Treating 'no cash spent' as equivalent to 'free'"
+        ],
+        "exclusions": [
+          "Quick 1–2 hour tests that do not crowd out critical commitments"
+        ],
+        "posCase": {
+          "title": "Classic hit: spending 4 days customizing desktop themes during an interview prep week",
+          "desc": "Cash cost is zero, yet the real bill is paid in displaced interview preparation."
+        },
+        "negCase": {
+          "title": "Excluded: spending 1 Sunday hour testing a new resume headline",
+          "desc": "Tiny footprint with negligible displacement."
+        },
+        "aiRule": "Surface displaced core focus when multi-day effort goes to low-urgency work framed as 'free because no cash is spent'."
+      },
+      "states": [
+        {
+          "key": "hidden-tradeoff",
+          "tone": "amber",
+          "zh": {
+            "label": "隐性挤占",
+            "caption": "账面不花钱不等于零成本，大块连续注意力正挤占更高优事项。"
+          },
+          "en": {
+            "label": "Hidden Trade-off",
+            "caption": "Zero cash is not free—scarce continuous attention is displacing higher-priority work."
+          }
+        }
+      ]
+    },
+    {
+      "id": "sunk-cost",
+      "group": "cost",
+      "stages": [
+        "pre",
+        "post"
+      ],
+      "tone": "red",
+      "zh": {
+        "name": "沉没成本",
+        "source": "Arkes & Blumer (1985) · 理查德·塞勒行为经济学",
+        "one": "是在为未来收益买单，还是为过去收不回的投入填坑",
+        "lead": "已经花出去的钱、时间和感情无论怎么选都拿不回来了。做决定只看「从今天起再投一笔值不值」，绝不为了证明当初没错而继续加码。",
+        "triggers": [
+          "原话出现「已经投了 X 个月 / 买都买了 / 之前花了不少钱不甘心 / 再坚持一把挽回」等回望式理由",
+          "在连续受挫后打算追加投入挽回前期损失"
+        ],
+        "exclusions": [
+          "全新起手、不存在历史套牢投入的首次尝试，绝不触发沉没成本"
+        ],
+        "posCase": {
+          "title": "典型触发：办了 3000 元健身年卡但场地太远一直没去，怕浪费又花 5000 元买了私教包",
+          "desc": "加码理由主要来自「前面年卡钱不能白花」，而非通勤太远这个根本阻碍已经解决。"
+        },
+        "negCase": {
+          "title": "排除场景：第一次去家附近新开的游泳馆买单次体验票",
+          "desc": "没有历史套牢成本，与沉没成本无关。"
+        },
+        "aiRule": "仅当原文显式提到「过去已投入 / 不甘心 / 挽回前期成本」时触发，帮用户把历史沉没部分和今天新增一笔的独立值不值拆开看。"
+      },
+      "en": {
+        "name": "Sunk Cost Fallacy",
+        "source": "Arkes & Blumer (1985) · Richard Thaler",
+        "one": "Are you paying for future upside, or throwing good effort after unrecoverable past spend?",
+        "lead": "Past money, time, and emotion are already gone regardless of what you do next. Judge the next step solely on its forward payoff—never to vindicate an earlier bet.",
+        "triggers": [
+          "Phrasing like 'already spent months', 'already paid for it', or 'too invested to stop now'",
+          "Adding fresh stakes mainly to rescue prior losses"
+        ],
+        "exclusions": [
+          "Fresh first-time actions with no prior locked-in spend"
+        ],
+        "posCase": {
+          "title": "Classic hit: buying a $700 personal-training pack to avoid wasting an unused $400 gym pass",
+          "desc": "Motivation comes from rescuing the past fee rather than fixing why the gym was too far."
+        },
+        "negCase": {
+          "title": "Excluded: buying a single drop-in pass at a nearby pool for the first time",
+          "desc": "No prior sunk investment exists."
+        },
+        "aiRule": "Trigger only when the text cites prior spent time/money as the reason to keep going; separate the unrecoverable past from whether today's fresh stake stands on its own."
+      },
+      "states": [
+        {
+          "key": "sunk-trap",
+          "tone": "red",
+          "zh": {
+            "label": "沉没加码",
+            "caption": "决策理由混入了「不甘心过去白费」，需脱离历史单算今天这一笔值不值。"
+          },
+          "en": {
+            "label": "Sunk-Cost Drag",
+            "caption": "Driven by rescuing past spend; evaluate today's fresh stake independently."
+          }
+        }
+      ]
+    },
+    {
+      "id": "planning-fallacy",
+      "group": "cost",
+      "stages": [
+        "pre",
+        "post"
+      ],
+      "tone": "amber",
+      "zh": {
+        "name": "规划谬误",
+        "source": "丹尼尔·卡尼曼 & 阿莫斯·特沃斯基 (1979) · 内部视角偏差",
+        "one": "按一切顺利估工期，漏算排障、返工与跨人对齐黑洞",
+        "lead": "人在做预估时天然按「一切顺风的理想脚本」算时间与精力，系统性低估环境排障、需求变更、他人配合延迟等隐性耗损。",
+        "triggers": [
+          "行动含技术排障、体系搭建、跨部门/跨人推进、非标审美修改，或出现「重构、打通、彻底解决、全面优化」等空泛大词，但时间填得极短或「不确定」，或其他投入填「无隐性消耗」"
+        ],
+        "exclusions": [
+          "自己已多次跑熟、有稳定历史耗时记录的标准化事务不触发",
+          "金钱占比极低（≤5%）、周期仅 1–3 天、且纯个人随时可停的轻量试错，绝不判成超支黑洞"
+        ],
+        "posCase": {
+          "title": "典型触发：打算用周末 1 天把老房厨房水电改造方案全定下来并敲定施工队",
+          "desc": "1 天只够粗看图纸，真正吃掉几周精力的是现场复尺、报价扯皮与多方返工。"
+        },
+        "negCase": {
+          "title": "排除场景：按熟悉流程自己给汽车更换空调滤芯",
+          "desc": "已有稳定历史工时基准，不存在未知隐性黑洞。"
+        },
+        "aiRule": "对照原文隐含工作量与所填时间/隐性消耗，直接点出最容易拉长工期的具体环节（如沟通对齐、返工或排障）。"
+      },
+      "en": {
+        "name": "Planning Fallacy",
+        "source": "Daniel Kahneman & Amos Tversky (1979) · Inside View Bias",
+        "one": "Estimating from a best-case script while ignoring debugging, rework, and coordination drag",
+        "lead": "People routinely estimate time and effort assuming everything goes right, systematically missing debugging loops, revision cycles, and other people's delays.",
+        "triggers": [
+          "Debugging, system building, cross-team rollouts, subjective design, or sweeping verbs ('overhaul', 'completely fix', 'rebuild') paired with short/uncapped time or 'no hidden cost'"
+        ],
+        "exclusions": [
+          "Repeatable tasks with a well-known personal time baseline"
+        ],
+        "posCase": {
+          "title": "Classic hit: planning to finalize kitchen plumbing, cabinets, and contractors in one weekend day",
+          "desc": "One day covers rough sketches; real weeks vanish into measurements, quote revisions, and contractor delays."
+        },
+        "negCase": {
+          "title": "Excluded: replacing your car's cabin air filter using a routine you know well",
+          "desc": "Known baseline with no hidden coordination trap."
+        },
+        "aiRule": "Cross-check hidden actions (debugging, alignment, revisions) against the logged time/hidden-cost fields and name the exact bottleneck likely to overrun."
+      },
+      "states": [
+        {
+          "key": "overflow",
+          "tone": "amber",
+          "zh": {
+            "label": "超支黑洞",
+            "caption": "显性动作看着很短，排障、返工与跨人对齐常把真实耗时拉长 2–3 倍。"
+          },
+          "en": {
+            "label": "Overrun Trap",
+            "caption": "Visible work looks short, while debugging, rework, or alignment multiplies true hours."
+          }
+        }
+      ]
+    },
+    {
+      "id": "naval-leverage",
+      "group": "cost",
+      "stages": [
+        "pre",
+        "post"
+      ],
+      "tone": "green",
+      "zh": {
+        "name": "纳瓦尔杠杆",
+        "source": "纳瓦尔·拉维坎特《纳瓦尔宝典》(2018) · 四类杠杆（人力/资本/代码/媒体）",
+        "one": "看投入与产出是否脱钩：是线性换工时，还是借代码、媒体或资本实现零边际复制",
+        "lead": "纳瓦尔将放大器分为需许可的旧杠杆（劳动力、资本）与无需许可的新杠杆（代码、媒体）。核心不在「做几次」，而在产出能否脱离单次工时以极低边际成本反复放大。",
+        "triggers": [
+          "明确将线性人工交付沉淀为可复用代码、工具、公开内容、模板或自动化流程",
+          "或者长期困在纯线性工时交换中、未做任何可复制沉淀时作结构提示"
+        ],
+        "exclusions": [
+          "普通生活琐事、日常必要的一次性沟通或单次认知调研不强贴此标",
+          "未验证需求就空造工具不自动算无许可杠杆，需先看是否有真实使用场景"
+        ],
+        "posCase": {
+          "title": "无许可杠杆：把反复手写的报价与排期表做成公开网页工具，后续零边际成本复用",
+          "desc": "用代码把线性工时转化为可无限复制的资产，产出与时间脱钩。"
+        },
+        "negCase": {
+          "title": "线性换时：连续三周承接不可复用的手工排版私活，结束即清零",
+          "desc": "产出严格绑定在场工时，没有留下代码、内容或流程杠杆。"
+        },
+        "aiRule": "仅在事件明显涉及「线性工时 vs 代码/媒体/资本/人力放大」结构时触发，区分无许可杠杆与线性换时，不贬低必要的一次性交付。"
+      },
+      "en": {
+        "name": "Naval Leverage",
+        "source": "Naval Ravikant (2018) · Labor, Capital, Code & Media",
+        "one": "Whether output decouples from hours via permissionless code/media or stays bound to linear time.",
+        "lead": "Naval separates permissioned leverage (labor, capital) from permissionless leverage (code, media) with near-zero marginal replication cost.",
+        "triggers": [
+          "Turning manual effort into reusable code, tools, media, or automated workflows",
+          "Noting pure linear time-for-output trades when leverage is explicitly at stake"
+        ],
+        "exclusions": [
+          "Routine errands or one-off exploratory chats",
+          "Unvalidated tools built without real demand"
+        ],
+        "posCase": {
+          "title": "Permissionless leverage: turning a recurring manual checklist into a reusable script",
+          "desc": "Decouples future output from hours worked."
+        },
+        "negCase": {
+          "title": "Linear trade: spending three weeks on one-off manual formatting with zero reuse",
+          "desc": "Output stops the moment hours stop."
+        },
+        "aiRule": "Trigger only when linear time vs code/media/capital/labor amplification is genuinely salient."
+      },
+      "states": [
+        {
+          "key": "permissionless",
+          "tone": "green",
+          "zh": {
+            "label": "无许可杠杆",
+            "caption": "借代码、媒体或可复用系统让产出与工时脱钩，边际复制成本趋近于零。"
+          },
+          "en": {
+            "label": "Code/Media",
+            "caption": "Output decouples from hours via near-zero marginal replication."
+          }
+        },
+        {
+          "key": "linear",
+          "tone": "mid",
+          "zh": {
+            "label": "线性换时",
+            "caption": "产出直接绑定单次工时，停止投入即停止产生回报。"
+          },
+          "en": {
+            "label": "Linear Time",
+            "caption": "Output stays directly coupled to hours spent."
+          }
+        }
+      ]
+    },
+    {
+      "id": "falsifiability",
+      "group": "learn",
+      "stages": [
+        "pre",
+        "post"
+      ],
+      "tone": "green",
+      "zh": {
+        "name": "可证伪性与变量控制",
+        "source": "卡尔·波普尔 (1934) · 密尔五法（求异法, 1843）",
+        "one": "到期凭什么算错，有没有把两个独立变量混在一单验",
+        "lead": "一条能带来真认知更新的预判，必须说清「什么事实出现就说明我错了」，并且尽量避免把两层独立因果绑在一张单里导致结账归错因。",
+        "triggers": [
+          "一句话把「做成动作 A」和「解决复杂问题 B」两层独立因果绑在一起（常见「既要…又要…顺便还能…」句式）",
+          "存在显见替代原因（不是你的动作导致的同样结果），或结账时口径偏离原指标"
+        ],
+        "exclusions": [
+          "单动作对应单可观察结果时，严禁为了套模板强行硬拆「把两件事绑在一起」"
+        ],
+        "posCase": {
+          "title": "真多因捆绑：同时换新枕头、戒掉下午咖啡并提前一小时关机，验证新枕头能不能治好失眠",
+          "desc": "就算睡好了，也分不清是枕头、戒咖啡还是少看手机起了作用。"
+        },
+        "negCase": {
+          "title": "禁止强拆：把闹钟放到客厅门口，连续一周看起床时间能否提前半小时",
+          "desc": "动作和预期一一对应，不需要硬套「捆绑了两件事」。"
+        },
+        "aiRule": "仅当原文确实混入了两个独立成败条件或存在显见替代归因时才拆解；绝不每单复读模板。"
+      },
+      "en": {
+        "name": "Falsifiability & Variable Control",
+        "source": "Karl Popper (1934) · Mill's Methods (1843)",
+        "one": "What concrete fact would prove you wrong—and are two separate causes tangled together?",
+        "lead": "A claim only updates your worldview if it can be disproved by an observable fact, and if distinct causes aren't tangled so tightly that settlement cannot tell what worked.",
+        "triggers": [
+          "One sentence bundles two independent causal steps ('master tool A' + 'cure symptom B', or 'both X and Y plus Z')",
+          "Obvious alternative causes exist, or settlement drifts away from the original check"
+        ],
+        "exclusions": [
+          "Clean single-action, single-outcome predictions—never force-split a clean claim"
+        ],
+        "posCase": {
+          "title": "Tangled causes: buying a new pillow, quitting afternoon coffee, and banning late screens to test the pillow",
+          "desc": "Even if sleep improves, you cannot tell which of the three changes actually worked."
+        },
+        "negCase": {
+          "title": "Do not force-split: placing the alarm clock in the hallway to wake up 30 minutes earlier",
+          "desc": "Direct 1-to-1 causal claim; no need to invent a second variable."
+        },
+        "aiRule": "Split variables or name alternative causes only when genuinely tangled in the text; never use a boilerplate opener."
+      },
+      "states": [
+        {
+          "key": "bundled",
+          "tone": "amber",
+          "zh": {
+            "label": "多因捆绑",
+            "caption": "一句话混了两个独立因果，到期成败容易归错因。"
+          },
+          "en": {
+            "label": "Tangled Causes",
+            "caption": "Two independent causal claims are bundled, blurring what actually worked."
+          }
+        },
+        {
+          "key": "clean",
+          "tone": "green",
+          "zh": {
+            "label": "单因可验",
+            "caption": "单一动作直指可观察现实事实，无论成败反馈都很干净。"
+          },
+          "en": {
+            "label": "Clean Test",
+            "caption": "Single variable tied to an observable fact—clean learning either way."
+          }
+        },
+        {
+          "key": "valid-falsification",
+          "tone": "green",
+          "zh": {
+            "label": "有效证伪",
+            "caption": "虽未达成预期，但用极小代价排除了错误假设，拿到干净的排错结论。"
+          },
+          "en": {
+            "label": "Clean Falsification",
+            "caption": "Disproved a wrong assumption at low cost, yielding clean diagnostic value."
+          }
+        }
+      ]
+    },
+    {
+      "id": "bayesian-updating",
+      "group": "learn",
+      "stages": [
+        "post"
+      ],
+      "tone": "green",
+      "zh": {
+        "name": "贝叶斯更新",
+        "source": "托马斯·贝叶斯 (1763) · 概率论与理性信念修正法则",
+        "one": "拿到现实新证据后，诚实改写旧判断的概率，而不是为旧想法找借口",
+        "lead": "理性的标志不是从不看错，而是现实证据一出现，就按证据力度更新自己对世界的心智模型：确认有效的提高权重，被现实打脸的果断下调，绝不靠换口径死守旧判断。",
+        "triggers": [
+          "结账时现实反馈明显支持或推翻了当初预判，带来了清晰的认知概率修正",
+          "或现实已给出相反证据，但结账叙述仍试图换口径维护原判断"
+        ],
+        "exclusions": [
+          "未进入结账复盘阶段（挂账事前）不触发",
+          "实际发生未提供任何可观察事实（仅一句模糊感受）时不强行触发"
+        ],
+        "posCase": {
+          "title": "真认知更新：3 次晚间游泳没治好肩痛却显著改善深睡，果断放弃办年卡治肩痛并更新为助眠工具",
+          "desc": "拿到现实新证据后立刻修正旧判断，既没沉没加码，又把新规律沉淀进了个人经验库。"
+        },
+        "negCase": {
+          "title": "固守旧判：连发 10 份改版简历无面试却以「理顺了思路」自判成功，未修正对投递渠道的判断",
+          "desc": "用副产品替代原证据，旧认知模型没有真正完成更新。"
+        },
+        "aiRule": "仅在结账复盘阶段触发：当用户拿现实事实完成了清晰的认知修正时标「认知更新」，当面对相反证据仍换口径维持原判时标「固守旧判」。"
+      },
+      "en": {
+        "name": "Bayesian Updating",
+        "source": "Thomas Bayes (1763) · Rational Belief Revision",
+        "one": "Revise your prior belief in proportion to real new evidence instead of defending the old story",
+        "lead": "Rationality is not never being wrong—it is updating your mental model cleanly as soon as reality provides new evidence, without shifting goalposts to protect your prior claim.",
+        "triggers": [
+          "Settlement evidence clearly confirms or overturns the prior claim, updating the user's mental model",
+          "Or counter-evidence arrives yet the settlement shifts goalposts to defend the old belief"
+        ],
+        "exclusions": [
+          "Never trigger before settlement (pre-action stage)",
+          "Do not force-trigger when settlement text contains no observable facts"
+        ],
+        "posCase": {
+          "title": "Clean update: 3 evening swims didn't cure shoulder pain but improved deep sleep—dropped the annual pass and updated the use case",
+          "desc": "New evidence cleanly revised the mental model without sunk-cost defense."
+        },
+        "negCase": {
+          "title": "Anchored prior: 10 revised resumes yielded 1 interview yet marked a win because writing clarified thoughts",
+          "desc": "Side benefits masked disconfirming evidence, leaving the prior unrevised."
+        },
+        "aiRule": "Post-settlement only: tag 'updated' when reality cleanly revises the user's prior belief, or 'anchored' when goalposts shift despite contrary evidence."
+      },
+      "states": [
+        {
+          "key": "updated",
+          "tone": "green",
+          "zh": {
+            "label": "认知更新",
+            "caption": "直面现实新证据，诚实修正了旧判断，把单次结果沉淀为长期经验。"
+          },
+          "en": {
+            "label": "Belief Updated",
+            "caption": "Honest revision of prior assumptions based on real evidence."
+          }
+        },
+        {
+          "key": "anchored",
+          "tone": "amber",
+          "zh": {
+            "label": "固守旧判",
+            "caption": "现实已给出相反信号，但叙述仍偏向换口径维护原有假设。"
+          },
+          "en": {
+            "label": "Prior Anchored",
+            "caption": "Goalposts shifted instead of updating the original assumption."
+          }
+        }
+      ]
+    },
+    {
+      "id": "learning-curve",
+      "group": "learn",
+      "stages": [
+        "post"
+      ],
+      "tone": "green",
+      "zh": {
+        "name": "学习曲线",
+        "source": "西奥多·赖特 (1936) · 经验曲线定律",
+        "one": "累计做得越多，单位时间与精力成本是否真的在下降",
+        "lead": "赖特在飞机制造中发现，累计产量每翻一倍，单位人工成本按固定比例下降。放到个人事件复盘里，它用来区分：这次做完是沉淀出了以后越做越省力的「经验复利」，还是下回重做依然要从头硬扛的「原地重复」。",
+        "triggers": [
+          "结账后明显沉淀出了可复用流程、模板、脚本、基础设施或肌肉记忆，下次再做耗时显著下降",
+          "或虽然完成了任务，但全靠临时硬扛，下次遇到同类问题仍需付出同样代价"
+        ],
+        "exclusions": [
+          "未进入结账复盘阶段（挂账事前）不触发",
+          "纯一次性消费或没有重复发生可能的偶发事件不触发"
+        ],
+        "posCase": {
+          "title": "经验复利：花半天把每月手工核对的表格写成了自动校验模板，以后每月只需 5 分钟",
+          "desc": "投入一次把单位时间成本压掉九成，形成真实的长期能力积累。"
+        },
+        "negCase": {
+          "title": "原地重复：熬夜通宵靠手工复制粘贴赶完一批材料，流程未留存任何模板",
+          "desc": "事情虽交差，但下次再做依然得熬同样的夜，没有沿学习曲线下降。"
+        },
+        "aiRule": "仅在结账复盘阶段触发：沉淀出可显著降低下次单位成本的能力、模板或基建时标「经验复利」，全靠一次性硬扛无沉淀时标「原地重复」。"
+      },
+      "en": {
+        "name": "Learning Curve",
+        "source": "Theodore Wright (1936) · Experience Curve",
+        "one": "Does unit time and effort truly drop as you repeat this class of action?",
+        "lead": "Wright observed that each doubling of cumulative output reduces unit effort by a steady percentage. In post-event review, it separates work that leaves behind reusable leverage from one-off brute force.",
+        "triggers": [
+          "Settlement leaves behind reusable templates, scripts, infrastructure, or skill that slashes future unit effort",
+          "Or completion relied purely on brute force with no reduction in future cost"
+        ],
+        "exclusions": [
+          "Never trigger before settlement (pre-action stage)",
+          "Exclude one-off purchases or non-repeatable events"
+        ],
+        "posCase": {
+          "title": "Compounding: spending half a day building an automated check sheet that turns a monthly 3-hour chore into 5 minutes",
+          "desc": "Permanently bends the unit-cost curve downward."
+        },
+        "negCase": {
+          "title": "Flat effort: pulling an all-nighter doing manual copy-paste with nothing saved for next time",
+          "desc": "Task finished, yet next time will cost the exact same effort."
+        },
+        "aiRule": "Post-settlement only: tag 'compounding' when reusable skill/tooling lowers future unit cost, or 'flat' when repeated effort stays unchanged."
+      },
+      "states": [
+        {
+          "key": "compounding",
+          "tone": "green",
+          "zh": {
+            "label": "经验复利",
+            "caption": "沉淀出可复用的能力、流程或基建，下次做同类事单位成本明显下降。"
+          },
+          "en": {
+            "label": "Compounding",
+            "caption": "Reusable skill or tooling bends future unit cost downward."
+          }
+        },
+        {
+          "key": "flat",
+          "tone": "mid",
+          "zh": {
+            "label": "原地重复",
+            "caption": "靠单次硬扛完成，未留下降低下次耗时或精力的新杠杆。"
+          },
+          "en": {
+            "label": "Flat Effort",
+            "caption": "Completed via one-off effort without lowering future cost."
+          }
+        }
+      ]
+    },
+    {
+      "id": "outcome-bias",
+      "group": "learn",
+      "stages": [
+        "post"
+      ],
+      "tone": "amber",
+      "zh": {
+        "name": "结果偏误",
+        "source": "Baron & Hershey (1988) · 安妮·杜克《对赌》(2018) Resulting",
+        "one": "结账时把单次运气当成决策水平：好结果掩盖烂决策，或坏运气否定好方法",
+        "lead": "单次结果永远是「决策质量 + 运气噪声」的混合体。只拿成败反推当时选得对不对，会把撞大运固化成坏习惯，或因一次小概率意外抛弃原本正确的纪律。",
+        "triggers": [
+          "结账实证显示结果明显由外部偶然运气促成，却把功劳全归于当初预判正确",
+          "事前边界清晰、推演扎实，仅因不可控外部意外未达成，却全盘否定决策流程"
+        ],
+        "exclusions": [
+          "挂账事前不触发",
+          "结果与逻辑因果直接对应、无明显运气成分时不触发"
+        ],
+        "posCase": {
+          "title": "以成败论：未做尽调重仓跟风买币恰好遇大盘普涨赚钱，自评「眼光精准」",
+          "desc": "用偶然好结果掩盖了高风险、无边界的烂决策。"
+        },
+        "negCase": {
+          "title": "区分运气：按严格试错预算测 3 条渠道全未转化，但验证流程清晰，保留方法换标的重测",
+          "desc": "把单次坏结果与决策质量拆开，不因坏运气放弃好纪律。"
+        },
+        "aiRule": "仅在结账复盘阶段触发：当单次结果受运气主导却被直接等同于决策优劣时标「以成败论」；能清晰拆开运气与决策质量时标「区分运气」。"
+      },
+      "en": {
+        "name": "Outcome Bias",
+        "source": "Baron & Hershey (1988) · Annie Duke, Thinking in Bets (2018)",
+        "one": "Judging decision quality solely by a single lucky or unlucky outcome (Resulting).",
+        "lead": "Every single outcome mixes decision quality with luck. Equating the two cements reckless lucky wins and abandons sound processes after bad breaks.",
+        "triggers": [
+          "Crediting a reckless bet to skill after a lucky external tailwind",
+          "Abandoning a disciplined process after one low-probability bad break"
+        ],
+        "exclusions": [
+          "Pre-action stage",
+          "Outcomes directly caused by the action with minimal luck"
+        ],
+        "posCase": {
+          "title": "Resulting: unresearched leveraged bet won on a sudden rally, rated as 'great judgment'",
+          "desc": "Good luck masks a poor decision process."
+        },
+        "negCase": {
+          "title": "Separated luck: capped 3-channel test failed cleanly; kept the method and changed the offer",
+          "desc": "Distinguished process quality from single-run outcome."
+        },
+        "aiRule": "Post-settlement only: flag resulting when luck is mistaken for decision quality, or luck-separated when cleanly distinguished."
+      },
+      "states": [
+        {
+          "key": "resulting",
+          "tone": "amber",
+          "zh": {
+            "label": "以成败论",
+            "caption": "把单次运气直接等同于决策质量，易放过烂决策或错杀好方法。"
+          },
+          "en": {
+            "label": "Resulting",
+            "caption": "Equates a single lucky or unlucky outcome with decision quality."
+          }
+        },
+        {
+          "key": "separated",
+          "tone": "green",
+          "zh": {
+            "label": "区分运气",
+            "caption": "把决策过程质量与单次结果运气拆开看，复盘更干净。"
+          },
+          "en": {
+            "label": "Luck Split",
+            "caption": "Separates decision quality from single-run luck."
+          }
+        }
+      ]
+    },
+    {
+      "id": "goodhart",
+      "group": "other",
+      "stages": [
+        "pre",
+        "post"
+      ],
+      "tone": "amber",
+      "zh": {
+        "name": "古德哈特定律",
+        "source": "查尔斯·古德哈特 (1975) · 玛丽莲·斯特拉森改写 (1997)",
+        "one": "警惕把文档齐、分类细等过程指标当成真实结果",
+        "lead": "「当一个衡量指标变成目标本身时，它就不再是一个好指标。」学习、整理和运营里最常见的自欺，是把好看的中间产物当成真正解决了问题。",
+        "triggers": [
+          "预判把「整理完、分好层、存够条数、发满 N 篇、对方态度客气」等过程代理当成终局验收"
+        ],
+        "exclusions": [
+          "验收直接锚定成交、复购、真实检索耗时、故障率等终局事实不触发"
+        ],
+        "posCase": {
+          "title": "典型触发：把 200 篇行业长文收藏进四级分类目录，当成自己吃透了这个领域",
+          "desc": "很容易把「目录整洁、存够 200 篇」当完成，真正该验的是不看笔记能不能讲清核心问题。"
+        },
+        "negCase": {
+          "title": "对齐真实目标：脱稿用 3 分钟给外行讲清核心概念并接住追问",
+          "desc": "直接验收最终理解效果，绕不开假完成。"
+        },
+        "aiRule": "当预期停留在中间过程产物时，从古德哈特定律视角指出它与终局效用的落差，不否定过程价值。"
+      },
+      "en": {
+        "name": "Goodhart's Law",
+        "source": "Charles Goodhart (1975) · Marilyn Strathern (1997)",
+        "one": "Beware mistaking neat process artifacts for the real outcome you wanted",
+        "lead": "'When a measure becomes a target, it ceases to be a good measure.' A common trap in learning and workflows is celebrating tidy outputs that never improve real use.",
+        "triggers": [
+          "Success framed around intermediate proxies: neat folders, note counts, posting volume, or polite replies"
+        ],
+        "exclusions": [
+          "Checks anchored directly in end outcomes like conversion, retrieval speed, or error rate"
+        ],
+        "posCase": {
+          "title": "Classic hit: bookmarking 200 industry articles into nested folders to count as mastering the field",
+          "desc": "Tidy folders feel productive yet prove nothing if you cannot explain the core concepts cold."
+        },
+        "negCase": {
+          "title": "Aligned: explaining a core concept cleanly in 3 minutes without notes",
+          "desc": "Tests actual mastery directly."
+        },
+        "aiRule": "When the claim targets an intermediate proxy, point out the gap to the real end outcome."
+      },
+      "states": [
+        {
+          "key": "proxy",
+          "tone": "amber",
+          "zh": {
+            "label": "虚指标",
+            "caption": "瞄准了好看的中间产物，偏离真正想解决的现实结果。"
+          },
+          "en": {
+            "label": "Proxy Metric",
+            "caption": "Optimizing a tidy intermediate metric instead of the real end result."
+          }
+        }
+      ]
+    },
+    {
+      "id": "control-dichotomy",
+      "group": "other",
+      "stages": [
+        "pre"
+      ],
+      "tone": "ink",
+      "zh": {
+        "name": "控制二分法",
+        "source": "斯多葛学派·爱比克泰德《手册》（公元 1–2 世纪）",
+        "one": "拆清自己可控的动作，和完全取决于他人反应的不可控结果",
+        "lead": "世上事情分两类：你可控的（自己的准备、表达、出价与边界）和你不可控的（对方心情、老板点头、平台算法、市场涨跌）。把不可控结果当成自我评判，最容易行动变形。",
+        "triggers": [
+          "社交、销售、求职、职场推进类预判中，把「对方必须认可 / 老板一定配合 / 客户马上买单」写成自己动作的必然结果"
+        ],
+        "exclusions": [
+          "纯单机自我执行任务（不依赖外部他人态度或决策）不触发"
+        ],
+        "posCase": {
+          "title": "典型触发：认真写完晋升述职材料，预计这季度就能拿到职级调薪",
+          "desc": "把材料写扎实握在自己手里，但公司名额和评委拍板不在你控制范围内。"
+        },
+        "negCase": {
+          "title": "排除场景：连续 7 天早上 7 点出门跑 3 公里",
+          "desc": "几乎完全取决于个人执行，无需拆控制二分。"
+        },
+        "aiRule": "当预判把「自己可控动作」与「他人/外部配合」混作一谈时，拆清可控边界与外部依赖点。"
+      },
+      "en": {
+        "name": "Dichotomy of Control",
+        "source": "Epictetus, Enchiridion (Stoic Philosophy)",
+        "one": "Separate what is up to you from reactions controlled by others",
+        "lead": "Split every action cleanly into what you control (preparation, clarity, boundaries) and what you do not (another person's mood, boss approval, market swings).",
+        "triggers": [
+          "Social, sales, or workplace claims treating someone else's buy-in as a guaranteed output of your effort"
+        ],
+        "exclusions": [
+          "Solo tasks that depend almost entirely on your own execution"
+        ],
+        "posCase": {
+          "title": "Classic hit: polishing a promotion packet and expecting a guaranteed raise this quarter",
+          "desc": "Preparation is in your hands; headcount budgets and committee votes are not."
+        },
+        "negCase": {
+          "title": "Excluded: running 3 km every morning for 7 days",
+          "desc": "Purely self-controlled execution."
+        },
+        "aiRule": "Separate the user's controllable action from external cooperation whenever a social/work claim fuses both."
+      },
+      "states": [
+        {
+          "key": "ext-dep",
+          "tone": "ink",
+          "zh": {
+            "label": "依赖他人",
+            "caption": "动作在自己手里，但结果关键阀门握在他人或外部系统手中。"
+          },
+          "en": {
+            "label": "External Gate",
+            "caption": "Your action is controllable, yet the key gate rests with others."
+          }
+        }
+      ]
+    },
+    {
+      "id": "pre-mortem",
+      "group": "other",
+      "stages": [
+        "pre"
+      ],
+      "tone": "amber",
+      "zh": {
+        "name": "事前验尸",
+        "source": "加里·克莱因 (2007) · 前瞻性后见之明（Mitchell et al., 1989）",
+        "one": "假设到期这笔单已失败，倒推最可能断在哪个前提",
+        "lead": "不要泛泛地问「可能出什么风险」，直接假设到期那天这笔账单已经判了失败，倒推最可能卡死在哪一个具体前提上——心理学实证这能显著刺破乐观滤镜。",
+        "triggers": [
+          "原话带有高自信许诺、大幅量化预期（如「效率翻倍」「彻底解决」「一定能成」），或动作与宏大结果之间存在明显因果跳步"
+        ],
+        "exclusions": [
+          "本身已经是极克制小切口试探、且写清了失败边界的账单不触发"
+        ],
+        "posCase": {
+          "title": "典型触发：报一个 21 天早起读写训练营，彻底改掉拖延症并写出 10 篇爆文",
+          "desc": "假设 21 天后判失败，最可能断在「前 3 天靠鸡血硬撑，第 4 天一加班就彻底断更」。"
+        },
+        "negCase": {
+          "title": "排除场景：连续 5 天每天只写 200 字读书摘录，看自己能否不断更",
+          "desc": "切口克制且失败边界清晰，无需额外事前验尸。"
+        },
+        "aiRule": "面对大跨度、因果跳步或高信心目标时，从事前验尸视角平实摆出一个最值得提前留意的脆弱环节，不预言失败，不泼冷水。"
+      },
+      "en": {
+        "name": "Pre-mortem",
+        "source": "Gary Klein (2007) · Prospective Hindsight (Mitchell et al., 1989)",
+        "one": "Assume the bill already failed at deadline and trace the most likely breaking point",
+        "lead": "Instead of vaguely asking 'what could go wrong', imagine it is deadline day and the bet failed—then name the single specific assumption most likely to have broken.",
+        "triggers": [
+          "High-confidence promises, sweeping percentage claims ('double my output', 'completely fix'), or a wide causal leap between the stated action and a grand outcome"
+        ],
+        "exclusions": [
+          "Small, modest trials whose failure mode is already tightly scoped"
+        ],
+        "posCase": {
+          "title": "Classic hit: joining a 21-day bootcamp to cure procrastination and publish 10 viral essays",
+          "desc": "If it fails in 21 days, it likely breaks on the very first busy workday snapping the streak."
+        },
+        "negCase": {
+          "title": "Excluded: writing 200 words a day for 5 days to test consistency",
+          "desc": "Already scoped tightly enough."
+        },
+        "aiRule": "On bold or sweeping claims, calmly name the single assumption most likely to break if it fails by deadline—zero sarcasm or lecturing."
+      },
+      "states": [
+        {
+          "key": "blindspot",
+          "tone": "amber",
+          "zh": {
+            "label": "隐含断点",
+            "caption": "高自信叙事下藏着关键断点，假设到期已败更容易看清真实前提。"
+          },
+          "en": {
+            "label": "Key Blindspot",
+            "caption": "High confidence hides a key failure link—working backward from failure surfaces it."
+          }
+        }
+      ]
+    },
+    {
+      "id": "map-territory",
+      "group": "other",
+      "stages": [
+        "pre",
+        "post"
+      ],
+      "tone": "amber",
+      "zh": {
+        "name": "地图不是疆域",
+        "source": "阿尔弗雷德·柯日布斯基 (1931) · 普通语义学",
+        "one": "别把语言里的逻辑自洽、计划书或他人评价，当成真实世界本身",
+        "lead": "你写下的预判、模型、计划书全都是对现实的「语言地图」；真实用户行为与物理反馈才是「疆域」。地图与疆域撞车时，该改的永远是地图，而不是抱怨疆域。",
+        "triggers": [
+          "事前仅靠纸面推导或概念自洽就断言现实必然成立，缺少与真实世界接触的验证环节",
+          "事后现实反馈与预判不符，却归咎于「用户不懂/市场不理性」而拒绝修正认知地图"
+        ],
+        "exclusions": [
+          "已明确面向真实样本采集一线反馈的实验单不触发"
+        ],
+        "posCase": {
+          "title": "以图代境：闭门画完 30 页完美商业计划书却未访谈一位真实付费者，上线无人问津后怪市场太浮躁",
+          "desc": "把严密的语言地图当成了真实疆域，撞墙后仍护着地图否定现实。"
+        },
+        "negCase": {
+          "title": "以境校图：先发极简原型收 5 位真实用户冷淡反馈，立即删掉原定大功能",
+          "desc": "用真实疆域校准语言地图，不触发偏误。"
+        },
+        "aiRule": "当用户把纸面推演/概念自洽直接等同于现实，或在结账时用旧理论否定真实一线反馈时触发。"
+      },
+      "en": {
+        "name": "Map vs. Territory",
+        "source": "Alfred Korzybski (1931) · General Semantics",
+        "one": "Never mistake a coherent verbal plan or model for reality itself.",
+        "lead": "Forecasts, plans, and narratives are only maps; real-world feedback is the territory. When they collide, update the map rather than blaming the territory.",
+        "triggers": [
+          "Treating airtight paper logic as guaranteed reality without real-world contact",
+          "Blaming 'irrational users/markets' instead of revising the mental model after a miss"
+        ],
+        "exclusions": [
+          "Trials explicitly designed around direct real-world feedback"
+        ],
+        "posCase": {
+          "title": "Map over territory: wrote a 30-page deck without talking to buyers, then blamed the market for zero sales",
+          "desc": "Defended the verbal map against territory feedback."
+        },
+        "negCase": {
+          "title": "Territory check: shipped a rough prototype to 5 users and cut features based on cold replies",
+          "desc": "Used reality to revise the map."
+        },
+        "aiRule": "Trigger when verbal coherence substitutes for reality or blames the territory after a miss."
+      },
+      "states": [
+        {
+          "key": "map-trap",
+          "tone": "amber",
+          "zh": {
+            "label": "以图代境",
+            "caption": "把纸面逻辑或语言自洽当成现实本身，或拿旧地图否定真实反馈。"
+          },
+          "en": {
+            "label": "Map Trap",
+            "caption": "Mistakes verbal coherence for reality or blames feedback."
+          }
+        }
+      ]
+    },
+    {
+      "id": "speech-act",
+      "group": "other",
+      "stages": [
+        "pre",
+        "post"
+      ],
+      "tone": "amber",
+      "zh": {
+        "name": "言语行为",
+        "source": "J.L. 奥斯汀《如何以言行事》(1962) · 概念偷换与移动球门",
+        "one": "拆穿语言的两种行动伪装：事前把「表态宣誓」当行动，事后靠「偷换定义」移动球门",
+        "lead": "说话本身是一种契约行为。事前若只停留在情绪表态（「我要更自律」），语言会悄悄替代真实动作；事后若偷偷改写成功定义（「虽没成交但收获思考」），复盘就会沦为文字游戏。",
+        "triggers": [
+          "挂账预判偏重表决心、立 flag 或空心大词，缺乏落实到物理世界的可观察动作",
+          "结账时原定指标明显未达成，却通过重新定义「成功」或转移标准来宣称预判成立"
+        ],
+        "exclusions": [
+          "已写清具体物理动作与可核验阈值、且结账老实按原标准核对的账单不触发",
+          "刷过程指标冒充结果优先归「古德哈特定律」"
+        ],
+        "posCase": {
+          "title": "移动球门：开单写「两周卖出 10 份课程」，到期只卖 1 份却自评「验证了方向，算对了」",
+          "desc": "结账时用语言偷换了当初立下的契约标准。"
+        },
+        "negCase": {
+          "title": "契约一致：开单写「两周卖出 10 份」，到期只卖 1 份，干脆判错并记录定价过高",
+          "desc": "语言契约前后一致，不触发。"
+        },
+        "aiRule": "事前把宣誓表态当行动标「表态代行」；事后偷换原定标准改口自判成功标「移动球门」。"
+      },
+      "en": {
+        "name": "Speech Act & Goalposts",
+        "source": "J.L. Austin, How to Do Things with Words (1962)",
+        "one": "Exposes two verbal illusions: mistaking declarations for action, and shifting definitions after a miss.",
+        "lead": "Language sets the contract for action. Before acting, declarations ('I will be disciplined') can substitute for execution; afterward, redefining success moves the goalposts.",
+        "triggers": [
+          "Pre-action pledges relying on vows or vague slogans without concrete observable actions",
+          "Post-action redefinition of success to claim a win after missing the original threshold"
+        ],
+        "exclusions": [
+          "Bills with clear concrete actions judged strictly against their original criteria",
+          "Gaming proxy metrics belongs to Goodhart's Law"
+        ],
+        "posCase": {
+          "title": "Moved goalposts: predicted 10 sales, got 1, yet marked 'right' for gaining clarity",
+          "desc": "Silently rewrote the original verbal contract at settlement."
+        },
+        "negCase": {
+          "title": "Honest contract: predicted 10 sales, got 1, marked 'wrong' and logged pricing friction",
+          "desc": "Kept criteria consistent before and after."
+        },
+        "aiRule": "Pre-action: tag vow-as-action when declarations replace steps; post-action: tag moved-goalposts when success criteria are rewritten."
+      },
+      "states": [
+        {
+          "key": "vow-as-action",
+          "tone": "amber",
+          "zh": {
+            "label": "表态代行",
+            "caption": "停留在宣誓、立 flag 或空心大词，把表态当成了真实行动。"
+          },
+          "en": {
+            "label": "Vow as Act",
+            "caption": "Treats verbal declarations or vows as actual execution."
+          }
+        },
+        {
+          "key": "moved-goalposts",
+          "tone": "amber",
+          "zh": {
+            "label": "移动球门",
+            "caption": "事后在语言上偷换原定标准，把未达标改口成「另一种成功」。"
+          },
+          "en": {
+            "label": "Goalpost Shift",
+            "caption": "Redefines success at settlement to mask a miss."
+          }
+        }
+      ]
+    }
+  ],
+  "bases": [
+    {
+      "id": "decision-quad",
+      "zh": {
+        "name": "决策四象限",
+        "tag": "投入可控 × 结果可预测",
+        "source": "弗兰克·奈特《风险、不确定性与利润》(1921) · 边界控制框架",
+        "one": "每笔账单常驻底座，用来观察你长期处在稳健区、试错区还是失控区。",
+        "lead": "所有行动先落在这张二维底座上：横轴看投入上限有没有锁住，纵轴看结果是否处于已知可预测区间。单看一笔定底线，攒够几十笔就能照出你的真实行动分布。",
+        "triggers": [
+          "每一笔进入账单的有效预判都会落位四象限，作为复盘看板的统一主坐标",
+          "投入不可控时无论结果能否预测，都优先触发风险边界警示"
+        ],
+        "exclusions": [
+          "结果不可预测本身不是坏事：小成本试错（投入可控 × 结果不可预测）往往是最有认知增量的探索区"
+        ],
+        "posCase": {
+          "title": "小成本试错：花 200 元买 3 节体能体验课测试能否坚持下班锻炼",
+          "desc": "金钱与时间上限清晰，结果取决于身体适配与作息反馈，落在「投入可控 · 结果不可预测」探索象限。"
+        },
+        "negCase": {
+          "title": "高风险失控：不设修改上限接非标大单，或未核验便交出对外发声权",
+          "desc": "代价边界失守且结果不可控，落在「投入不可控 · 结果不可预测」红区。"
+        },
+        "aiRule": "每笔有效预判必须结合场景客观判定 inputControllable 与 resultPredictable：既不因某项填了不确定就机械判不可控，也不因写了无需现金就无视对外信誉或无底洞返工。"
+      },
+      "en": {
+        "name": "Decision Quadrant",
+        "tag": "Capped Input × Predictable Outcome",
+        "source": "Frank Knight, Risk, Uncertainty, and Profit (1921) · Boundary Control",
+        "one": "Base coordinate on every bill, mapping whether you operate in steady execution, bounded trials, or uncapped risk.",
+        "lead": "Every valid bill maps onto two axes: whether downside input is truly capped, and whether the outcome falls within a predictable range. Across dozens of bills, this exposes your real decision posture.",
+        "triggers": [
+          "Applied to every valid bill as the stable primary coordinate of the Review dashboard",
+          "Uncapped downside triggers a risk warning regardless of outcome predictability"
+        ],
+        "exclusions": [
+          "Unpredictable outcomes are not inherently bad—bounded low-cost trials are often where real learning happens"
+        ],
+        "posCase": {
+          "title": "Bounded trial: paying $30 for 3 evening fitness drop-ins to test adherence",
+          "desc": "Downside is capped while personal energy response is uncertain—cleanly placed in Capped × Unpredictable."
+        },
+        "negCase": {
+          "title": "High-risk zone: unlimited revision scope or delegating public speech without review",
+          "desc": "Both downside and outcome are out of control—placed in Uncapped × Unpredictable."
+        },
+        "aiRule": "Judge inputControllable and resultPredictable from context: never auto-flag low-risk uncapped time as uncontrollable, and never ignore irreversible reputation or open-ended rework traps."
+      },
+      "states": [
+        {
+          "key": "cc",
+          "tone": "ink",
+          "zh": {
+            "label": "稳健执行",
+            "caption": "投入可控 · 结果可预测：熟手常规动作，重点守住效率与纪律。"
+          },
+          "en": {
+            "label": "Steady",
+            "caption": "Capped input & predictable outcome: familiar execution where discipline matters most."
+          }
+        },
+        {
+          "key": "cu",
+          "tone": "green",
+          "zh": {
+            "label": "小成本试错",
+            "caption": "投入可控 · 结果不可预测：输得起的探索区，最适合检验新认知。"
+          },
+          "en": {
+            "label": "Bounded Trial",
+            "caption": "Capped input & unpredictable outcome: affordable exploration with high learning value."
+          }
+        },
+        {
+          "key": "uc",
+          "tone": "amber",
+          "zh": {
+            "label": "边界缺失",
+            "caption": "投入不可控 · 结果可预测：事情熟悉但没锁止损，容易拖成时间/精力黑洞。"
+          },
+          "en": {
+            "label": "Missing Cap",
+            "caption": "Uncapped input & predictable outcome: familiar work without a stop-loss boundary."
+          }
+        },
+        {
+          "key": "uu",
+          "tone": "red",
+          "zh": {
+            "label": "高风险失控",
+            "caption": "投入不可控 · 结果不可预测：既没退路又没把握，最容易酿成不可逆损失。"
+          },
+          "en": {
+            "label": "High Risk",
+            "caption": "Uncapped input & unpredictable outcome: exposed to irreversible downside."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -8,8 +8,13 @@ window.__ModuleLoader__.load({
     const KEY = 'cognitive-bill-v1'
     const THEME_KEY = 'cognitive-bill-theme'
     const PREFS_KEY = 'cognitive-bill-prefs-v1'
-    const VERSION = '0.2.0'
+    const VERSION = '0.3.0'
     const MAX_CLAIM = 480
+    const MAX_ACTUAL = 480
+    const MAX_OTHER = 60
+    const MAX_AMOUNT_LEN = 10
+    const MAX_FILES = 9
+    const MAX_LINKS = 3
     const EMPTY = () => ({ v: 1, bills: [], meta: { seq: 0, capCash: 0, capHours: 0 } })
     const ORIGIN = (typeof window !== 'undefined' && window.location && window.location.origin) || ''
 
@@ -19,6 +24,12 @@ window.__ModuleLoader__.load({
       density: 'standard',     // 'standard' | 'minimal'
       openSort: 'due-asc',     // 'due-asc' | 'due-desc' | 'created-desc'
       closedSort: 'created-desc', // 'created-desc' | 'created-asc'
+      aiEnabled: true,         // boolean: 是否允许 AI 介入（挂账/结账/逃单）
+      evidenceImages: false,   // boolean: 结账时是否把实证图片一并发送给模型
+      exportEvidence: 'thumb', // 'thumb' | 'full'
+      exportAi: true,          // boolean
+      exportFooter: true,      // boolean
+      exportAuthor: '',        // string: 导出落款署名（选填，最多 12 字）
     }
 
     const loadPrefs = () => {
@@ -33,6 +44,12 @@ window.__ModuleLoader__.load({
           density: raw.density === 'minimal' ? 'minimal' : 'standard',
           openSort: ['due-asc', 'due-desc', 'created-desc'].includes(raw.openSort) ? raw.openSort : 'due-asc',
           closedSort: ['created-desc', 'created-asc'].includes(raw.closedSort) ? raw.closedSort : 'created-desc',
+          aiEnabled: raw.aiEnabled !== false,
+          evidenceImages: raw.evidenceImages === true,
+          exportEvidence: raw.exportEvidence === 'full' ? 'full' : 'thumb',
+          exportAi: raw.exportAi !== false,
+          exportFooter: raw.exportFooter !== false,
+          exportAuthor: typeof raw.exportAuthor === 'string' ? raw.exportAuthor.slice(0, 12) : '',
         }
       } catch { return { ...DEFAULT_PREFS } }
     }
@@ -40,15 +57,18 @@ window.__ModuleLoader__.load({
 
     const I18N = {
       zh: {
-        app: '认知账单', bills: '账单', review: '复盘', settings: '设置', menu: '菜单',
-        newBill: '+ 开一张', newBillTitle: '开一张', settleTitle: '结账', evalTitle: '预判识别', billTitle: '账单',
-        backBills: '← 返回账单', backReview: '← 返回复盘', backModify: '← 返回修改', backBill: '← 返回账单', backStake: '← 回去改投入',
+        app: '认知账单', bills: '账单', review: '复盘', models: '巨人经验', settings: '设置', menu: '菜单',
+        newBill: '+ 开一张', newBillTitle: '开一张', settleTitle: '结账', evalTitle: '预判识别',
+        backBills: '← 返回账单', backReview: '← 返回复盘', backModels: '← 返回巨人经验', backModify: '← 返回修改', backBill: '← 返回账单', backStake: '← 回去改投入',
         byStatus: '按状态', byTime: '按时间', openGrp: '挂账中', doneGrp: '已结束',
         dueAsc: '到期升序', dueDesc: '到期降序', createdDesc: '开单倒序', createdAsc: '开单升序',
         open: '挂账中', win: '预判成功', lose: '预判失败', skipped: '已逃单',
         due: '到期', dueToday: '今日 23:59 截止', unlocked: '未锁定', emptyBills: '共 0 笔账单',
         general: '通用', appearance: '外观', light: '浅色', dark: '深色', system: '跟随系统',
-        language: '语言', aiModel: 'AI 模型', modelSource: '模型来源',
+        language: '语言', aiModel: 'AI 模型', aiSwitch: 'AI 洞察', modelSource: '模型来源',
+        evidenceLbl: '实证材料', evidenceHint: '开启后连同图片一起发送给模型',
+        overBadge: '超支', evidenceBadge: '实证',
+        evidenceHintNoVision: '当前模型不支持图片，仅发送文字',
         modeDefault: '跟随 DSH', modeSelected: '指定已配', modeCustom: '自定义 API',
         currentDefault: '当前默认', provider: '厂商', model: '模型', noModels: '未检测到可用模型',
         baseUrl: 'Base URL', apiKey: 'API Key', modelName: '模型名称',
@@ -57,57 +77,78 @@ window.__ModuleLoader__.load({
         testOk: '连接正常', testFail: '连接失败', clearKey: '清除 Key',
         listSection: '账单列表', density: '展示密度', standard: '标准', minimal: '极简',
         openSortLbl: '挂账中排序', closedSortLbl: '已结束 / 按时间',
+        exportSection: '导出图片', expEvidence: '实证图片', expThumb: '缩略图', expFull: '完整图',
+        expAi: 'AI 洞察', expFooter: '落款与二维码', optShow: '显示', optHide: '隐藏',
+        expAuthor: '落款署名', expAuthorPh: '选填，如：徐宿', expCustomQr: '链接与二维码', comingSoon: '暂未开放',
         dataDir: '数据目录',
         pred: '预判', stake: '投入', money: '金钱', time: '时间', otherRes: '其他投入资源', otherShort: '其他投入', otherTag: '其他',
         uncertain: '不确定', noCash: '无需现金', lockCap: '锁定上限', estTerm: '预估期限',
         noHidden: '无额外隐性消耗', writeStake: '写明投入',
         equivAmt: '折合金额（选填）', amtPh: '输入金额', amtUnit: '元', dayUnit: '天', estDue: '预计到期',
-        submitEval: '挂账并生成 AI 评估',
+        submitEval: '挂账并生成 AI 洞察', submitDirect: '直接挂账',
         claimPh: '打算做什么、预估会带来什么可观察的变化（更推荐连带原委和理由一并写入）……',
         otherPh: '例：高强度精神损耗 / 动用个人人情 / 某种信任成本',
-        toSettle: '去结账', saveImg: '保存图片',
+        toSettle: '去结账', saveImg: '保存图片', savingImg: '生成中…',
+        iosSaveHint: '长按图片 → 存储到照片', close: '关闭',
         loadingModel: '加载模型列表中…', backendUnavailable: '未连接后台设置接口（请完全重启 DSH 后生效）',
-        // 评估、小票与结账
-        aiEval: 'AI 评估', noEval: '暂无评估', stampOpen: '挂 账 中', stampEnd: '已 结 束',
+        // 洞察、小票与结账
+        aiEval: '挂账 · AI 洞察', noEval: '暂无洞察', stampOpen: '挂 账 中', stampEnd: '已 结 束',
         generating: '内容生成中', genFailed: '生成失败', retry: '重试', editBack: '返回修改',
-        outOfScope: '超出评估范围', incomplete: '要素残缺',
+        outOfScope: '超出洞察范围', incomplete: '要素残缺',
         gateAction: '行为', gateStructure: '预期', gateVerifiable: '证伪',
         gateMissAction: '没写明具体行为', gateMissStructure: '没写明预期变化', gateMissVerifiable: '不可证伪', gateOk: '已写明',
         refRewrite: '参考改写', applyRewrite: '采用改写并修改',
         fragileGate: '脆弱拦截', adjustInput: '回去改投入', forceCommit: '已知风险，仍要挂账',
-        inCtrl: '投入可控', inUnctrl: '投入不可控', resPred: '结果可预测', resUnpred: '结果不可预测',
-        actual: '实际发生', linksLbl: '链接', reconcile: '结账复盘', auditLbl: '对账', skipAudit: '逃单研判',
+        inCtrlShort: '可控', inUnctrlShort: '不可控', resPredShort: '可预测', resUnpredShort: '不可预测',
+        actual: '实际发生', linksLbl: '链接', reconcile: '结账 · AI 洞察', auditLbl: '对账',
         origBill: '原账单', actualPh: '写明实际结果与花费情况', evidenceOpt: '实证材料（选填）',
         uploading: '上传中…', uploadHint: '点击选图 / 拖拽图片',
-        errImgOnly: '仅支持图片格式', errImgSize: '图片超过 8MB', errImgType: '不支持该图片格式', errUpload: '上传失败',
+        errImgOnly: '仅支持图片格式', errImgSize: '图片超过 8MB', errImgType: '不支持该图片格式', errImgMax: '最多上传 9 张实证图片', errUpload: '上传失败',
         verdictLbl: '结果判定', settleBtn: '结账', evidenceAlt: '实证',
-        // 删除确认
+        // 删除与重新洞察确认
         delBtn: '删除', delTitle: '删除这张账单？',
         delDesc: '删除后该账单及关联的实证图片会立即消失，无法复原。',
         cancel: '取消', confirmDel: '确认删除',
+        reInsight: '重新洞察', addInsight: '补做洞察', reInsightRunning: '生成中…',
+        reInsightTitle: '重新生成 AI 洞察',
+        reInsightDesc: '将用当前模型与最新规则重新生成并覆盖原有 AI 洞察，账单本身记录与状态保持不变。',
+        addInsightTitle: '补做 AI 洞察',
+        addInsightDesc: '将用当前模型与最新规则为这张账单补充生成 AI 洞察。',
+        confirmReInsight: '开始生成',
         // 复盘看板
-        settledCnt: '已结清',
-        qCcTitle: '投入可控 · 结果可预测', qCcSub: '稳健执行',
-        qCuTitle: '投入可控 · 结果不可预测', qCuSub: '小成本试错',
-        qUcTitle: '投入不可控 · 结果可预测', qUcSub: '边界缺失',
-        qUuTitle: '投入不可控 · 结果不可预测', qUuSub: '高风险失控',
-        unitBill: '笔', healthLbl: '近期体检：',
-        filterRes: '筛选结果', clearFilter: '清除筛选',
+        qCcSub: '稳健执行', qCuSub: '小成本试错', qUcSub: '边界缺失', qUuSub: '高风险失控',
+        unassessedLbl: '未启用 AI 洞察',
+        rvStatsSec: '账本统计', rvRangeAll: '全部', rvRange30: '30天', rvRange90: '90天',
+        rvFulfill: '履约率', rvHit: '命中率', rvSpend: '真实投入', rvEvidence: '实证率',
+        rvQuadSec: '决策四象限', rvQuadHint: '点任意项看账单', rvAxisPred: '可预测', rvAxisUnpred: '不可预测', rvAxisCap: '可控', rvAxisUncap: '失控',
+        rvModelSec: '巨人经验命中频次', rvModelHint: '按累计触发排序', rvModelEmpty: '当前范围内暂无巨人经验命中记录',
+        rvSortDesc: '按开单时间倒序', rvShowAll: '展开全部', rvViewModel: '查看这条理论', rvNoBills: '暂无账单记录',
         // 错误细节
         errUnparsed: '模型返回格式异常（非有效 JSON）',
         errNoUrl: '未填写 Base URL', errNoModel: '未填写模型名称',
         errEmpty: '模型返回空内容', errTimeout: '请求超时',
+        // 巨人经验库与结账数据
+        modelsAll: '全部', baseModelSec: '常用',
+        aiDebugNote: '注：模型还在调试期，洞察内容仅供参考',
+        stagePreShort: '挂账', stagePostShort: '结账', stageBothShort: '通用',
+        stageLbl: '状态图解 · 账单微标', whenTrigger: '什么时候触发（字面信号）', whenExclude: '什么时候别乱用（排除项）',
+        casesSec: '正反校准案例', posCaseTag: '适用正例', negCaseTag: '误判反例',
+        matchedBills: '你的历史命中账单', emptyMatched: '暂无命中账单',
+        aiRuleToggle: '查看 AI 调用口径（Skill 单一真相）', expand: '展开', collapse: '收起',
       },
       en: {
-        app: 'Cognitive Bill', bills: 'Bills', review: 'Review', settings: 'Settings', menu: 'Menu',
-        newBill: '+ New Bill', newBillTitle: 'New Bill', settleTitle: 'Settle', evalTitle: 'Check', billTitle: 'Bill',
-        backBills: '← Bills', backReview: '← Review', backModify: '← Edit', backBill: '← Bill', backStake: '← Adjust Input',
+        app: 'Cognitive Bill', bills: 'Bills', review: 'Review', models: 'Giants\' Wisdom', settings: 'Settings', menu: 'Menu',
+        newBill: '+ New Bill', newBillTitle: 'New Bill', settleTitle: 'Settle', evalTitle: 'Check',
+        backBills: '← Bills', backReview: '← Review', backModels: '← Giants\' Wisdom', backModify: '← Edit', backBill: '← Bill', backStake: '← Adjust Input',
         byStatus: 'Status', byTime: 'Time', openGrp: 'Open', doneGrp: 'Closed',
         dueAsc: 'Due Earliest', dueDesc: 'Due Latest', createdDesc: 'Newest First', createdAsc: 'Oldest First',
         open: 'Open', win: 'Hit', lose: 'Miss', skipped: 'Skipped',
         due: 'Due', dueToday: 'Due today 23:59', unlocked: 'Uncapped', emptyBills: '0 bills',
         general: 'General', appearance: 'Appearance', light: 'Light', dark: 'Dark', system: 'System',
-        language: 'Language', aiModel: 'AI Model', modelSource: 'Source',
+        language: 'Language', aiModel: 'AI Model', aiSwitch: 'AI Insight', modelSource: 'Source',
+        evidenceLbl: 'Evidence', evidenceHint: 'Images are sent to the model when on',
+        overBadge: 'Over', evidenceBadge: 'Proof',
+        evidenceHintNoVision: 'This model has no image input; text only',
         modeDefault: 'DSH Default', modeSelected: 'DSH Model', modeCustom: 'Custom API',
         currentDefault: 'Active Default', provider: 'Provider', model: 'Model', noModels: 'No models detected',
         baseUrl: 'Base URL', apiKey: 'API Key', modelName: 'Model ID',
@@ -116,46 +157,64 @@ window.__ModuleLoader__.load({
         testOk: 'Connected', testFail: 'Failed', clearKey: 'Clear Key',
         listSection: 'Bill List', density: 'Density', standard: 'Standard', minimal: 'Minimal',
         openSortLbl: 'Open Sort', closedSortLbl: 'Closed / Time',
+        exportSection: 'Export Image', expEvidence: 'Evidence', expThumb: 'Thumbnail', expFull: 'Full',
+        expAi: 'AI Insight', expFooter: 'Brand & QR', optShow: 'Show', optHide: 'Hide',
+        expAuthor: 'Signature', expAuthorPh: 'Optional, e.g. Alex', expCustomQr: 'Link & QR', comingSoon: 'Coming soon',
         dataDir: 'Data Dir',
         pred: 'Prediction', stake: 'Input', money: 'Money', time: 'Time', otherRes: 'Other Input', otherShort: 'Other Input', otherTag: 'Other',
         uncertain: 'Uncertain', noCash: 'No Cash', lockCap: 'Set Cap', estTerm: 'Timeline',
         noHidden: 'No Hidden Cost', writeStake: 'Specify',
         equivAmt: 'Approx. Amount (optional)', amtPh: 'Amount', amtUnit: '', dayUnit: 'd', estDue: 'Due',
-        submitEval: 'Create & Evaluate',
+        submitEval: 'Create & Get AI Insight', submitDirect: 'Create Bill',
         claimPh: 'What action will you take, and what observable change do you predict (context & reasoning welcome)...',
         otherPh: 'e.g., High mental load / Personal favor / Reputation risk',
-        toSettle: 'Settle', saveImg: 'Save Image',
+        toSettle: 'Settle', saveImg: 'Save Image', savingImg: 'Rendering…',
+        iosSaveHint: 'Long-press the image → Save to Photos', close: 'Close',
         loadingModel: 'Loading models…', backendUnavailable: 'Settings API unavailable (restart DSH to load backend)',
         // Eval, receipt, settle
-        aiEval: 'AI EVALUATION', noEval: 'No evaluation', stampOpen: 'OPEN', stampEnd: 'CLOSED',
+        aiEval: 'OPEN · AI INSIGHT', noEval: 'No insight', stampOpen: 'OPEN', stampEnd: 'CLOSED',
         generating: 'Generating…', genFailed: 'Generation failed', retry: 'Retry', editBack: 'Edit',
         outOfScope: 'Out of scope', incomplete: 'Incomplete prediction',
         gateAction: 'Action', gateStructure: 'Expected', gateVerifiable: 'Falsifiable',
         gateMissAction: 'No concrete action specified', gateMissStructure: 'No expected outcome specified', gateMissVerifiable: 'Not falsifiable', gateOk: 'Specified',
         refRewrite: 'Suggested rewrite', applyRewrite: 'Use & Edit',
         fragileGate: 'Fragile Warning', adjustInput: 'Adjust Input', forceCommit: 'Commit Anyway',
-        inCtrl: 'Capped', inUnctrl: 'Uncapped', resPred: 'Predictable', resUnpred: 'Unpredictable',
-        actual: 'Actual Outcome', linksLbl: 'Links', reconcile: 'Reconciliation', auditLbl: 'Audit', skipAudit: 'Skip Analysis',
+        inCtrlShort: 'Capped', inUnctrlShort: 'Uncapped', resPredShort: 'Predictable', resUnpredShort: 'Unpredictable',
+        actual: 'Actual Outcome', linksLbl: 'Links', reconcile: 'SETTLED · AI INSIGHT', auditLbl: 'Audit',
         origBill: 'Original Bill', actualPh: 'Describe what actually happened and the actual cost', evidenceOpt: 'Evidence (optional)',
         uploading: 'Uploading…', uploadHint: 'Click or drag images here',
-        errImgOnly: 'Images only', errImgSize: 'Image exceeds 8MB', errImgType: 'Unsupported image format', errUpload: 'Upload failed',
+        errImgOnly: 'Images only', errImgSize: 'Image exceeds 8MB', errImgType: 'Unsupported image format', errImgMax: 'Up to 9 evidence images', errUpload: 'Upload failed',
         verdictLbl: 'Verdict', settleBtn: 'Settle Bill', evidenceAlt: 'Evidence',
-        // Delete confirmation
+        // Delete & re-insight confirmation
         delBtn: 'Delete', delTitle: 'Delete this bill?',
         delDesc: 'This bill and its attached images will be permanently removed and cannot be recovered.',
         cancel: 'Cancel', confirmDel: 'Delete Permanently',
+        reInsight: 'Re-run Insight', addInsight: 'Run Insight', reInsightRunning: 'Running…',
+        reInsightTitle: 'Regenerate AI Insight',
+        reInsightDesc: 'Regenerates and replaces existing AI insight using the current model and rules. Your bill record and status remain unchanged.',
+        addInsightTitle: 'Generate AI Insight',
+        addInsightDesc: 'Generates AI insight for this bill using the current model and rules.',
+        confirmReInsight: 'Generate',
         // Review dashboard
-        settledCnt: 'Settled',
-        qCcTitle: 'Capped · Predictable', qCcSub: 'Steady',
-        qCuTitle: 'Capped · Unpredictable', qCuSub: 'Low-Cost Trial',
-        qUcTitle: 'Uncapped · Predictable', qUcSub: 'Missing Cap',
-        qUuTitle: 'Uncapped · Unpredictable', qUuSub: 'High Risk',
-        unitBill: '', healthLbl: 'Summary: ',
-        filterRes: 'Filtered', clearFilter: 'Clear filter',
+        qCcSub: 'Steady', qCuSub: 'Low-Cost Trial', qUcSub: 'Missing Cap', qUuSub: 'High Risk',
+        unassessedLbl: 'No AI insight',
+        rvStatsSec: 'Ledger Stats', rvRangeAll: 'All', rvRange30: '30d', rvRange90: '90d',
+        rvFulfill: 'Settled', rvHit: 'Accuracy', rvSpend: 'Spend', rvEvidence: 'Evidence',
+        rvQuadSec: 'Decision Quadrant', rvQuadHint: 'Tap to inspect', rvAxisPred: 'Predictable', rvAxisUnpred: 'Uncertain', rvAxisCap: 'Capped', rvAxisUncap: 'Uncapped',
+        rvModelSec: 'Giants\' Wisdom Hits', rvModelHint: 'By total hits', rvModelEmpty: 'No model hits in this range yet',
+        rvSortDesc: 'Newest first', rvShowAll: 'Show all', rvViewModel: 'View theory', rvNoBills: 'No bills yet',
         // Error details
         errUnparsed: 'Invalid JSON response from model',
         errNoUrl: 'Missing Base URL', errNoModel: 'Missing Model ID',
         errEmpty: 'Empty model response', errTimeout: 'Request timed out',
+        // Giants' wisdom library & settle metrics
+        modelsAll: 'All', baseModelSec: 'Core',
+        aiDebugNote: 'Note: Model is in tuning; insights are for reference only.',
+        stagePreShort: 'Open', stagePostShort: 'Settled', stageBothShort: 'Both',
+        stageLbl: 'Concept Diagram · Bill Glyph', whenTrigger: 'When to Trigger (Literal Signals)', whenExclude: 'When NOT to Use (Exclusions)',
+        casesSec: 'Calibration Examples', posCaseTag: 'Valid Hit', negCaseTag: 'False Positive',
+        matchedBills: 'Your Matched Bills', emptyMatched: 'No matched bills yet',
+        aiRuleToggle: 'AI Rule Reference (Skill Source of Truth)', expand: 'Show', collapse: 'Hide',
       },
     }
     const tr = (lang, k) => (I18N[lang] && I18N[lang][k]) || I18N.zh[k] || k
@@ -246,25 +305,27 @@ window.__ModuleLoader__.load({
     const T = {
       light: {
         bg: '#F6F6F3', card: '#FFFFFF', fill2: '#F6F5F1', paper: '#FDFBF7', stub: '#F5F2EA',
-        line: '#E7E5E0', lineStrong: '#D6D3CB', dash: '#D8D3C7',
+        line: '#E7E5E0', lineStub: '#E3DFD6', lineStrong: '#D6D3CB', dash: '#D8D3C7',
         ink: '#1C1B19', mid: '#78716C', dim: '#A8A29E', fill: '#F2F2EF',
         red: '#C0524A', redBg: 'rgba(192,82,74,.08)', redLine: 'rgba(192,82,74,.26)', redBanner: '#FBF0EF',
         green: '#4A7C59', greenBg: 'rgba(74,124,89,.09)', greenLine: 'rgba(74,124,89,.25)', greenBanner: '#EEF5F0',
         amberInk: '#B45309', amberBg: '#FFFBEB', amberLine: '#F1E0BC',
+        blue: '#2B6CB0', blueBg: 'rgba(43,108,176,.10)', blueLine: 'rgba(43,108,176,.26)',
         inkBanner: '#F2F1EC',
-        shadow: '0 1px 2px rgba(28,27,25,.05), 0 1px 3px rgba(28,27,25,.04)',
-        paperShadow: '0 6px 24px -8px rgba(28,27,25,.10), 0 1px 3px rgba(28,27,25,.05)',
+        shadow: '0 1px 2px rgba(28,27,25,.04), 0 4px 12px -4px rgba(28,27,25,.05), inset 0 1px 0 rgba(255,255,255,.75)',
+        paperShadow: '0 1px 2px rgba(28,27,25,.04), 0 8px 24px -8px rgba(28,27,25,.09), 0 16px 36px -16px rgba(28,27,25,.06), inset 0 1px 0 rgba(255,255,255,.8)',
       },
       dark: {
         bg: '#141413', card: '#1B1B19', fill2: '#23211E', paper: '#22211E', stub: '#2A2824',
-        line: '#2B2925', lineStrong: '#3E3B35', dash: '#3A3833',
+        line: '#2B2925', lineStub: '#36332E', lineStrong: '#3E3B35', dash: '#3A3833',
         ink: '#F2F0EA', mid: '#A8A29E', dim: '#78716C', fill: '#26241F',
         red: '#E0827A', redBg: 'rgba(224,130,122,.13)', redLine: 'rgba(224,130,122,.32)', redBanner: '#2E2120',
         green: '#7FAE8B', greenBg: 'rgba(127,174,139,.13)', greenLine: 'rgba(127,174,139,.30)', greenBanner: '#1F2922',
         amberInk: '#E0A76A', amberBg: 'rgba(180,83,9,.15)', amberLine: '#4A3624',
+        blue: '#7FB3E0', blueBg: 'rgba(127,179,224,.16)', blueLine: 'rgba(127,179,224,.34)',
         inkBanner: '#282723',
-        shadow: '0 1px 3px rgba(0,0,0,.32)',
-        paperShadow: '0 8px 28px -8px rgba(0,0,0,.50)',
+        shadow: '0 1px 2px rgba(0,0,0,.28), 0 6px 18px -6px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.04)',
+        paperShadow: '0 1px 2px rgba(0,0,0,.34), 0 10px 28px -8px rgba(0,0,0,.52), 0 20px 44px -18px rgba(0,0,0,.44), inset 0 1px 0 rgba(255,255,255,.05)',
       },
     }
 
@@ -272,20 +333,20 @@ window.__ModuleLoader__.load({
        2. 组件样式表（单栏 580px / 小票舞台 440px / 丝滑滑块 / 微图 / 独立结账）
        ========================================================================= */
     const CSS = `
-.cb-root{background:var(--bg);color:var(--ink);height:100%;display:flex;flex-direction:column;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Inter","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;}
+.cb-root{position:relative;background:var(--bg);color:var(--ink);height:100%;display:flex;flex-direction:column;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Inter","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;}
 .cb-root *{box-sizing:border-box;}
 .cb-mono{font-family:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;}
 
 /* 顶栏（与主体 580px 精准左右对齐，三列网格保证中间严格居中） */
 .cb-bar{flex:none;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);}
-.cb-scroll{flex:1;min-height:0;overflow:auto;}
+.cb-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overflow-anchor:none;scrollbar-gutter:stable;}
 .cb-bar-in{max-width:580px;margin:0 auto;padding:0 18px;height:54px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;}
 .cb-bar-l{display:flex;align-items:center;justify-content:flex-start;min-width:0;}
 .cb-bar-c{display:flex;align-items:center;justify-content:center;min-width:0;}
 .cb-bar-r{display:flex;align-items:center;justify-content:flex-end;min-width:0;}
 .cb-brand{display:flex;align-items:center;font-size:14px;font-weight:600;letter-spacing:.02em;color:var(--ink);white-space:nowrap;}
-.cb-brand-mob{display:none;font-size:14px;font-weight:600;letter-spacing:.02em;color:var(--ink);white-space:nowrap;}
-.cb-tabs{display:inline-flex;background:var(--fill);padding:2px;border-radius:9px;gap:2px;}
+.cb-brand-mob{display:inline-flex;font-size:14px;font-weight:600;letter-spacing:.02em;color:var(--ink);white-space:nowrap;}
+.cb-brand-pc,.cb-tabs{display:none;}
 .cb-tab{height:28px;padding:0 13px;border:none;background:transparent;color:var(--mid);font-size:12.5px;font-weight:500;border-radius:7px;cursor:pointer;font-family:inherit;transition:all .14s ease;}
 .cb-tab:hover{color:var(--ink);}
 .cb-tab.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06);}
@@ -293,12 +354,12 @@ window.__ModuleLoader__.load({
 .cb-gear:hover{color:var(--ink);background:var(--fill);}
 .cb-gear.on{background:var(--card);color:var(--ink);border-color:var(--line);box-shadow:0 1px 2px rgba(0,0,0,.06);}
 
-/* 窄屏（<640px）左上角两横圆钮 + 动态标题 + 右上设置 + 侧滑抽屉 */
-.cb-mbtn{display:none;width:32px;height:32px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--ink);align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0;transition:background-color .14s ease;}
+/* 全端统一极简顶栏（左上两横圆钮 + 动态居中标题 + 右上设置 + 侧滑抽屉） */
+.cb-mbtn{display:inline-flex;width:32px;height:32px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--ink);align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0;transition:background-color .14s ease;}
 .cb-mbtn:hover{background:var(--fill);}
-.cb-drawer-mask{position:fixed;inset:0;z-index:60;background:rgba(20,20,19,.36);opacity:0;pointer-events:none;transition:opacity .2s ease;}
+.cb-drawer-mask{position:absolute;inset:0;z-index:60;background:rgba(20,20,19,.30);opacity:0;pointer-events:none;transition:opacity .2s ease;}
 .cb-drawer-mask.open{opacity:1;pointer-events:auto;}
-.cb-drawer{position:fixed;top:0;left:0;bottom:0;z-index:61;width:264px;max-width:78vw;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:calc(var(--dsh-frame-top-clearance, 48px) + 16px) 16px 20px;transform:translateX(-100%);transition:transform .22s cubic-bezier(.22,1,.36,1);box-shadow:0 12px 32px rgba(0,0,0,.18);}
+.cb-drawer{position:absolute;top:0;left:0;bottom:0;z-index:61;width:248px;max-width:78%;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:calc(var(--dsh-frame-top-clearance, 48px) + 16px) 16px 20px;transform:translateX(-100%);transition:transform .22s cubic-bezier(.22,1,.36,1);box-shadow:0 12px 32px rgba(0,0,0,.18);}
 .cb-drawer.open{transform:translateX(0);}
 .cb-drawer-head{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 16px;border-bottom:1px solid var(--line);margin-bottom:10px;}
 .cb-drawer-nav{display:flex;flex-direction:column;gap:4px;flex:1;}
@@ -307,8 +368,6 @@ window.__ModuleLoader__.load({
 .cb-drawer-item.on{background:var(--fill);color:var(--ink);font-weight:600;}
 .cb-drawer-foot{display:flex;align-items:center;justify-content:space-between;padding-top:12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--dim);}
 @media (max-width:639px){
-  .cb-tabs,.cb-brand-pc{display:none;}
-  .cb-mbtn,.cb-brand-mob{display:inline-flex;}
   .cb-bar-in{padding:0 12px;}
   .cb-wrap{padding:16px 12px 64px;}
 }
@@ -421,94 +480,105 @@ window.__ModuleLoader__.load({
 .cb-exp{display:flex;gap:10px;margin-top:14px;}
 .cb-exp .cb-btn{flex:1;}
 
-/* 热敏小票 v2：4 级字阶 (20/15/13/11) + 3 档净空 (8/16/28) */
+/* 热敏小票 v3（F3 永远上白下灰两段式：上半纯白归用户，下半浅灰归 AI 与票根） */
 .cb-receipt{background:var(--paper);border:1px solid var(--line);border-radius:16px;color:var(--ink);box-shadow:var(--paperShadow);position:relative;overflow:hidden;}
 .cb-receipt.warn-border{border-color:var(--red);}
-.cb-banner{position:relative;padding:24px 24px 20px;background:var(--inkBanner);border-bottom:1px solid var(--line);}
-.cb-banner.antifragile{background:var(--greenBanner);}
-.cb-banner.fragile{background:var(--redBanner);}
-.cb-banner.robust{background:var(--inkBanner);}
-.cb-r-pad{padding:28px 24px 22px;}
+.cb-r-user{padding:24px 24px 0;background:var(--paper);}
+.cb-r-user.has-actual{padding-bottom:20px;}
+.cb-r-stub{padding:18px 24px 18px;background:var(--stub);border-top:1px solid var(--line);}
 
-.cb-stamp{position:absolute;right:22px;top:20px;transform:rotate(-6deg);font-size:10px;letter-spacing:.14em;font-weight:600;padding:3.5px 8px;border-radius:4px;z-index:2;}
+.cb-r-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;}
+.cb-r-head.settled{margin-bottom:14px;}
+.cb-stamp{transform:rotate(-4deg);font-size:10px;letter-spacing:.14em;font-weight:600;padding:3px 8px;border-radius:4px;line-height:1.2;flex:none;}
 .cb-stamp.open{color:var(--red);border:1.3px solid var(--red);background:transparent;}
 .cb-stamp.end{color:var(--card);background:var(--ink);border:1.3px solid var(--ink);}
 
 .cb-r-sec{font-size:11px;letter-spacing:.08em;color:var(--dim);margin-bottom:8px;font-weight:400;}
-.cb-r-gap{margin-top:28px;}
-.cb-r-rule-soft{border-top:1px solid var(--line);margin:24px 0;}
-.cb-r-claim{font-size:15px;line-height:1.68;font-weight:500;color:var(--ink);white-space:pre-wrap;word-break:break-word;}
-.cb-r-sm{font-size:13px;line-height:1.65;color:var(--ink);white-space:pre-wrap;word-break:break-word;}
-.cb-r-mid{font-size:13px;line-height:1.65;color:var(--mid);margin-top:8px;white-space:pre-wrap;word-break:break-word;}
+.cb-r-gap{margin-top:20px;}
+.cb-r-rule-soft{border-top:1px solid var(--line);margin:18px 0;}
+.cb-r-rule-stub{border-top:1px solid var(--lineStub);margin:16px 0;}
+.cb-r-claim,.cb-r-user-txt{font-size:14px;line-height:1.85;letter-spacing:.025em;font-weight:400;color:var(--ink);white-space:pre-wrap;word-break:break-word;}
+.cb-r-sm{font-size:13px;line-height:1.78;letter-spacing:.02em;font-weight:400;color:var(--ink);white-space:pre-wrap;word-break:break-word;}
+.cb-r-mid{font-size:13px;line-height:1.78;letter-spacing:.02em;font-weight:400;color:var(--mid);margin-top:8px;white-space:pre-wrap;word-break:break-word;}
 .cb-r-kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px;padding:4px 0;}
 .cb-r-kv .k{color:var(--mid);}
-.cb-r-kv .v{color:var(--ink);text-align:right;word-break:break-all;}
+.cb-r-kv .v{color:var(--ink);text-align:right;word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 
-.cb-ai-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding-right:76px;}
-.cb-ai-big{font-size:20px;font-weight:700;letter-spacing:.02em;line-height:1.2;}
-.cb-ai-big.fragile{color:var(--red);}
-.cb-ai-big.antifragile{color:var(--green);}
-.cb-ai-big.robust{color:var(--ink);}
+/* 投入（50/50 均分双线网格：上行金钱|时间，下行其他） */
+.cb-stake-ledger{margin-top:24px;border-top:1px solid var(--line);}
+.cb-stake-ledger.with-bottom{border-bottom:1px solid var(--line);}
+.cb-sg-top{display:grid;grid-template-columns:1.38fr 1fr;}
+.cb-sg-cell{padding:12px 0;display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0;}
+.cb-sg-cell:first-child{padding-right:14px;border-right:1px solid var(--line);}
+.cb-sg-cell:last-child{padding-left:14px;}
+.cb-sg-bot{padding:12px 0 15px;border-top:1px solid var(--line);display:flex;align-items:baseline;justify-content:space-between;gap:14px;}
+.cb-stake-k{font-size:11px;font-weight:400;color:var(--dim);flex:none;}
+.cb-stake-val{font-size:13px;font-weight:400;color:var(--ink);line-height:1.45;font-variant-numeric:tabular-nums;text-align:right;word-break:break-word;}
+.cb-stake-val.warn{color:var(--amberInk);font-weight:500;}
+.cb-stake-val.muted{color:var(--mid);font-weight:400;}
+
+/* AI 洞察正文、单色动态消耗微标、调试小注与底行巨人经验微标 */
+.cb-ai-advice{font-size:13px;line-height:1.78;letter-spacing:.02em;color:var(--ink);font-weight:400;white-space:pre-wrap;word-break:break-word;}
+.cb-ai-reason{font-size:13px;line-height:1.78;letter-spacing:.02em;color:var(--mid);margin-top:8px;white-space:pre-wrap;word-break:break-word;}
+.cb-spend-row{display:flex;align-items:center;gap:13px;margin-top:11px;color:var(--ink);font-variant-numeric:tabular-nums;}
+.cb-spend-item{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;line-height:1;letter-spacing:.01em;}
+.cb-spend-item svg{display:block;flex:none;}
+.cb-spend-sep{width:1px;height:10px;background:var(--lineStub);flex:none;}
+.cb-ai-note{font-size:11px;line-height:1.5;color:var(--dim);margin-top:9px;letter-spacing:.01em;}
+.cb-caret{display:inline-block;width:2px;height:13px;margin-left:2px;background:var(--ink);vertical-align:-2px;animation:cb-blink 1s steps(1) infinite;}
+@keyframes cb-blink{0%,50%{opacity:1}51%,100%{opacity:0}}
+.cb-stream-meta{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:var(--dim);letter-spacing:.01em;}
+.cb-elapsed{font-variant-numeric:tabular-nums;}
+.cb-sw{width:40px;height:23px;border-radius:9999px;background:var(--lineStrong);border:0;padding:2px;display:inline-flex;align-items:center;cursor:pointer;transition:background .18s ease;flex:none;-webkit-tap-highlight-color:transparent;}
+.cb-sw:focus-visible{outline:2px solid var(--ink);outline-offset:2px;}
+.cb-sw.on{background:var(--ink);}
+.cb-sw-knob{width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18);transition:transform .18s cubic-bezier(.2,.8,.2,1);}
+.cb-sw.on .cb-sw-knob{transform:translateX(17px);}
+.cb-sw.off-disabled{opacity:.38;cursor:not-allowed;}
+.cb-field-hint{font-size:11px;line-height:1.5;color:var(--dim);margin:-6px 0 12px;letter-spacing:.01em;}
+@media (prefers-reduced-motion: reduce){.cb-caret{animation:none}.cb-sw,.cb-sw-knob{transition:none}}
+.cb-glyph-row{margin-top:15px;padding-top:13px;border-top:1px dashed var(--lineStub);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.cb-glyph-unit{display:inline-flex;align-items:center;gap:6px;}
+.cb-glyph-right{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.cb-frag-item{display:inline-flex;align-items:center;gap:5px;}
+.cb-glyph-link{cursor:pointer;transition:opacity .14s ease;}
+.cb-glyph-link:hover{opacity:.72;}
 .cb-frag-glyph{display:inline-flex;align-items:center;flex:none;}
 .cb-frag-glyph svg{display:block;}
-.cb-ai-advice{font-size:13px;line-height:1.65;color:var(--ink);font-weight:400;}
-.cb-ai-reason{font-size:11px;line-height:1.55;color:var(--mid);margin-top:8px;}
-
-.cb-glyph-row{margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
-.cb-glyph-unit{display:inline-flex;align-items:center;gap:8px;}
-.cb-mquad{width:17px;height:17px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2px;flex:none;}
-.cb-mq{border-radius:2px;background:rgba(128,125,118,.22);}
+.cb-frag-lbl{font-size:11px;font-weight:500;letter-spacing:.01em;line-height:1;}
+.cb-frag-lbl.fragile{color:var(--red);}
+.cb-frag-lbl.antifragile{color:var(--green);}
+.cb-frag-lbl.robust{color:var(--ink);}
+.cb-mquad{width:12px;height:12px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:1.5px;flex:none;}
+.cb-mq{border-radius:1.5px;background:rgba(128,125,118,.22);}
 .cb-mq.on-ink{background:var(--ink);}
 .cb-mq.on-green{background:var(--green);}
 .cb-mq.on-amber{background:var(--amberInk);}
 .cb-mq.on-red{background:var(--red);}
-.cb-dim-txt{font-size:11px;font-weight:500;letter-spacing:.01em;color:var(--mid);}
-.cb-dim-sep{color:var(--dim);margin:0 3px;font-weight:400;}
+.cb-dim-txt{font-size:11px;font-weight:500;letter-spacing:.01em;line-height:1;color:var(--mid);}
+.cb-dim-sep{color:var(--dim);margin:0 2.5px;font-weight:400;}
 .cb-dim-pos{color:var(--mid);}
 .cb-dim-pos.green{color:var(--green);}
 .cb-dim-neg{color:var(--amberInk);}
 .cb-dim-neg.red{color:var(--red);}
-
-.cb-tail-glyph{display:inline-flex;align-items:center;gap:6px;}
+.cb-tail-glyph{display:inline-flex;align-items:center;gap:5px;}
 .cb-tail-glyph svg{display:block;flex:none;}
-.cb-tail-lbl{font-size:11px;font-weight:500;letter-spacing:.02em;}
+.cb-tail-lbl{font-size:11px;font-weight:500;letter-spacing:.01em;line-height:1;}
 .cb-tail-lbl.thin{color:var(--mid);}
 .cb-tail-lbl.right{color:var(--green);}
 .cb-tail-lbl.left,.cb-tail-lbl.double{color:var(--red);}
 
-/* 投入图形化（三格统一无衬线 13px/500 + 左对齐双行） */
-.cb-stake-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
-.cb-stake-cell{background:var(--stub);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;}
-.cb-stake-top{display:flex;align-items:center;justify-content:space-between;gap:6px;}
-.cb-stake-k{font-size:11px;font-weight:400;color:var(--dim);}
-.cb-bars{display:inline-flex;align-items:center;gap:3px;}
-.cb-bar-item{width:9px;height:4px;border-radius:2px;background:rgba(128,125,118,.22);}
-.cb-bar-item.on-green{background:var(--green);}
-.cb-bar-item.on-ink{background:var(--ink);}
-.cb-bar-item.on-amber{background:var(--amberInk);}
-.cb-bar-item.on-red{background:var(--red);}
-.cb-bar-item.uncertain{background:transparent;border:1px dashed var(--amberInk);height:5px;}
-.cb-stake-val{font-size:13px;font-weight:500;color:var(--ink);line-height:1.35;font-variant-numeric:tabular-nums;}
-.cb-stake-val.warn{color:var(--amberInk);}
-.cb-stake-val.muted{color:var(--mid);}
-.cb-other-row{margin-top:10px;background:var(--stub);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;}
-.cb-other-v{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--ink);line-height:1.45;font-variant-numeric:tabular-nums;text-align:left;}
-.cb-other-v.warn{color:var(--amberInk);}
-.cb-other-v.muted{color:var(--mid);}
-.cb-odot{width:6px;height:6px;border-radius:9999px;flex:none;}
-.cb-odot.locked{background:var(--ink);}
-.cb-odot.none{background:var(--green);}
-.cb-odot.uncertain{background:transparent;border:1.5px dashed var(--amberInk);width:7px;height:7px;}
-
-/* 结账复盘竖条与底栏单行元信息 */
+/* 结账复盘竖条与存根底栏（左起止时间，右编号） */
 .cb-rec-box{border-left:2px solid var(--lineStrong);padding-left:12px;}
 .cb-rec-box.win{border-left-color:var(--green);}
 .cb-rec-box.lose{border-left-color:var(--mid);}
-.cb-foot{margin-top:24px;padding-top:16px;border-top:1px solid var(--line);}
+.cb-foot{margin-top:18px;padding-top:13px;border-top:1px solid var(--lineStub);}
 .cb-foot-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;}
-.cb-foot-meta{font-size:11px;font-weight:400;color:var(--mid);}
-.cb-foot-due{font-size:11px;font-weight:400;color:var(--mid);}
+.cb-foot-times{display:inline-flex;align-items:baseline;gap:5px;flex-wrap:wrap;font-size:11px;font-weight:400;color:var(--mid);}
+.cb-foot-sep{color:var(--dim);}
+.cb-foot-due{color:var(--mid);}
 .cb-foot-due.warn{color:var(--amberInk);}
+.cb-foot-no{font-size:11px;font-weight:400;color:var(--mid);flex:none;}
 
 /* 徽章与加载/失败 */
 .cb-pill{display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:500;line-height:1.5;padding:2px 8px;border-radius:9999px;white-space:nowrap;border:1px solid transparent;}
@@ -516,6 +586,13 @@ window.__ModuleLoader__.load({
 .cb-pill.win{background:var(--greenBg);color:var(--green);}
 .cb-pill.lose{background:var(--redBg);color:var(--red);}
 .cb-pill.skip{background:var(--fill);color:var(--mid);border-color:var(--line);}
+.cb-pill.fact{background:var(--blueBg);color:var(--blue);}
+.cb-pill.over{background:var(--redBg);color:var(--red);}
+.cb-fact-sep{color:var(--lineStrong);margin:0 1px;}
+.cb-fact-tag{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:500;line-height:1;}
+.cb-fact-tag svg{display:block;flex:none;}
+.cb-fact-tag.over{color:var(--red);}
+.cb-fact-tag.proof{color:var(--blue);}
 .cb-pill.open{background:var(--amberBg);color:var(--amberInk);border-color:var(--amberLine);}
 .cb-pill.fragile{background:var(--redBg);color:var(--red);}
 .cb-pill.antifragile{background:var(--greenBg);color:var(--green);}
@@ -562,11 +639,23 @@ window.__ModuleLoader__.load({
 .cb-lightbox{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out;}
 .cb-lightbox img{max-width:100%;max-height:90vh;border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.5);}
 
+/* 移动端导出预览（iOS Safari 不支持直接下载时，长按图片保存） */
+.cb-png-overlay{position:fixed;inset:0;z-index:85;background:rgba(20,20,19,.92);display:flex;flex-direction:column;align-items:center;gap:12px;padding:calc(var(--dsh-frame-top-clearance, 48px) + 12px) 16px 24px;overflow:auto;}
+.cb-png-hint{font-size:12.5px;color:#F2F0EA;opacity:.92;text-align:center;line-height:1.5;}
+.cb-png-overlay img{max-width:100%;height:auto;border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.5);}
+.cb-png-close{height:34px;padding:0 16px;border-radius:9px;border:1px solid rgba(242,240,234,.35);background:transparent;color:#F2F0EA;font-size:13px;font-family:inherit;cursor:pointer;}
+.cb-act-link{border:none;background:none;color:var(--dim);font-size:12px;cursor:pointer;padding:4px 2px;font-family:inherit;transition:color .12s ease;}
+.cb-act-link:hover:not(:disabled){color:var(--ink);}
+.cb-act-link:disabled{opacity:.48;cursor:default;}
+.cb-chk-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px;}
+.cb-chk-row{display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:10px;background:var(--fill2);font-size:13px;color:var(--ink);cursor:pointer;user-select:none;}
+.cb-chk-row input{accent-color:var(--ink);width:14px;height:14px;cursor:pointer;margin:0;}
+
 /* 删单按钮与二次确认弹层 */
 .cb-subbar-r{display:inline-flex;align-items:center;gap:12px;}
 .cb-del-link{border:none;background:transparent;color:var(--dim);font-size:11.5px;padding:3px 6px;border-radius:6px;cursor:pointer;font-family:inherit;transition:color .14s ease,background-color .14s ease;}
 .cb-del-link:hover{color:var(--red);background:var(--redBg);}
-.cb-modal-mask{position:fixed;inset:0;z-index:90;background:rgba(20,20,19,.48);display:flex;align-items:center;justify-content:center;padding:20px;}
+.cb-modal-mask{position:fixed;inset:0;z-index:90;background:rgba(20,20,19,.48);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;}
 .cb-modal{width:100%;max-width:360px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 22px 20px;box-shadow:0 16px 40px rgba(0,0,0,.28);}
 .cb-modal-t{font-size:15px;font-weight:600;color:var(--ink);margin:0 0 8px;}
 .cb-modal-d{font-size:13px;line-height:1.6;color:var(--mid);margin:0 0 18px;}
@@ -601,24 +690,178 @@ window.__ModuleLoader__.load({
 .cb-item .meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:5px;font-size:11px;color:var(--mid);}
 .cb-empty{font-size:12px;color:var(--dim);padding:28px 2px;text-align:center;}
 
-.cb-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 14px;border-radius:12px;background:var(--fill2);border:1px solid var(--line);font-size:12px;margin-bottom:14px;}
-.cb-sum-grp{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
-.cb-sum-item{color:var(--mid);}
-.cb-sum-item strong{color:var(--ink);font-weight:600;margin-left:3px;}
-.cb-qgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
-@media (max-width:520px){.cb-qgrid{grid-template-columns:1fr;}}
-.cb-qcard{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;font-family:inherit;transition:all .14s ease;}
-.cb-qcard:hover{border-color:var(--mid);}
-.cb-qcard.active{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink);}
-.cb-qcard .t{font-size:12.5px;font-weight:600;color:var(--ink);}
-.cb-qcard .s{font-size:11px;color:var(--mid);margin-top:3px;}
-.cb-qcard .n{font-size:18px;font-weight:700;text-align:right;color:var(--ink);}
-.cb-qcard .c{font-size:11px;color:var(--dim);text-align:right;margin-top:2px;}
-.cb-qcard.green{background:var(--greenBg);border-color:var(--greenLine);}
-.cb-qcard.amber{background:var(--amberBg);border-color:var(--amberLine);}
-.cb-qcard.red{background:var(--redBg);border-color:var(--redLine);}
-.cb-insight{margin-top:14px;border:1px solid var(--line);background:var(--fill2);border-radius:12px;padding:11px 14px;font-size:12px;line-height:1.75;color:var(--mid);}
-.cb-insight b{color:var(--ink);font-weight:600;}
+/* 复盘看板 v2（冰冷统计：方案 A 横向仪表带 + 方案 D1 中心生长面积四象限 + 同框下延翻页 + 巨人经验频次） */
+.cb-rv-wrap{display:flex;flex-direction:column;gap:18px;padding-bottom:140px;}
+.cb-rv-sec{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 2px 8px;}
+.cb-rv-stitle{font-size:12px;font-weight:600;color:var(--mid);letter-spacing:.02em;}
+.cb-rv-shint{font-size:11px;color:var(--dim);}
+.cb-rv-card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;}
+.cb-rv-kpis{display:grid;grid-template-columns:repeat(4,1fr);padding:16px 8px 12px;}
+.cb-rv-kpi{text-align:center;padding:2px 6px;position:relative;min-width:0;}
+.cb-rv-kpi+.cb-rv-kpi::before{content:"";position:absolute;left:0;top:14%;bottom:14%;width:1px;background:var(--line);}
+.cb-rv-kv{font-size:19px;font-weight:700;line-height:1.2;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cb-rv-kl{font-size:11px;color:var(--dim);margin-top:4px;white-space:nowrap;}
+.cb-rv-bar-wrap{padding:0 16px 14px;}
+.cb-rv-bar{display:flex;gap:2px;height:6px;border-radius:9999px;background:var(--fill2);overflow:hidden;}
+.cb-rv-bseg{height:100%;border-radius:9999px;transition:width .24s cubic-bezier(.22,1,.36,1);}
+.cb-rv-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:9px;font-size:11px;color:var(--mid);}
+.cb-rv-foot-r{color:var(--dim);}
+.cb-rv-quad-body{display:grid;grid-template-columns:196px 1fr;align-items:center;padding:12px 14px 12px 10px;gap:6px;}
+.cb-rv-qchart{display:flex;align-items:center;justify-content:center;}
+.cb-rv-qrows{border-left:1px solid var(--line);padding-left:10px;display:flex;flex-direction:column;gap:2px;min-width:0;}
+.cb-rv-qrow{width:100%;border:none;background:transparent;font-family:inherit;text-align:left;padding:9px 10px;border-radius:9px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;transition:background-color .12s ease;}
+.cb-rv-qrow:hover{background:var(--fill2);}
+.cb-rv-qrow.on{background:var(--fill);}
+.cb-rv-qrow-l{display:flex;align-items:center;gap:8px;min-width:0;}
+.cb-rv-dot{width:7px;height:7px;border-radius:9999px;flex:none;}
+.cb-rv-qname{font-size:12.5px;font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cb-rv-qrow.zero .cb-rv-qname,.cb-rv-qrow.zero .cb-rv-qpct{color:var(--dim);font-weight:400;}
+.cb-rv-qrow-r{display:flex;align-items:baseline;gap:7px;flex:none;}
+.cb-rv-qpct{font-size:13.5px;font-weight:600;color:var(--ink);}
+.cb-rv-qcnt{font-size:10.5px;color:var(--dim);min-width:34px;text-align:right;white-space:nowrap;}
+/* 复盘展开存根：严格对齐账单卡片「上白下灰无缝存根 + 缩进轻虚线」，零套娃、零通栏硬线 */
+.cb-rv-acc{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .2s cubic-bezier(.22,1,.36,1),opacity .16s ease;}
+.cb-rv-acc.open{grid-template-rows:1fr;opacity:1;}
+.cb-rv-acc-in{overflow:hidden;min-height:0;}
+.cb-rv-drawer{display:block;background:var(--stub);border-top:1px solid var(--lineStub);padding:4px 0 2px;}
+.cb-rv-drawer.cb-rv-drawer-mid{border-bottom:1px solid var(--lineStub);}
+.cb-rv-dhdr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 18px 4px;font-size:10.5px;color:var(--dim);}
+.cb-rv-dlist{padding:0 18px;}
+.cb-rv-drow{width:100%;border:none;background:transparent;font-family:inherit;text-align:left;padding:10px 0;border-bottom:1px dashed var(--dash);display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;transition:opacity .12s ease;}
+.cb-rv-drow:last-child{border-bottom:none;}
+.cb-rv-drow:hover{opacity:.72;}
+.cb-rv-drow-l{display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1;}
+.cb-rv-ddate{font-size:10.5px;color:var(--dim);padding-top:2px;flex:none;width:38px;}
+.cb-rv-dmain{min-width:0;flex:1;}
+.cb-rv-dclaim{font-size:12.5px;color:var(--ink);line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cb-rv-dmeta{font-size:10.5px;margin-top:2px;display:flex;align-items:center;gap:8px;}
+.cb-rv-pager-wrap{padding:0 18px;}
+.cb-rv-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0 11px;border-top:1px dashed var(--dash);}
+.cb-rv-pgrp{display:inline-flex;align-items:center;gap:5px;}
+.cb-rv-pbtn{width:24px;height:22px;border:1px solid var(--lineStub);background:var(--card);color:var(--ink);border-radius:6px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-family:inherit;font-size:11px;transition:background-color .12s ease,opacity .12s ease;}
+.cb-rv-pbtn:hover:not(:disabled){background:var(--fill);}
+.cb-rv-pbtn:disabled{opacity:.32;cursor:default;}
+.cb-rv-pnum{font-size:11px;color:var(--ink);min-width:36px;text-align:center;white-space:nowrap;}
+.cb-rv-pacts{display:inline-flex;align-items:center;gap:14px;flex:none;}
+.cb-rv-link{border:none;background:transparent;padding:2px 0;font-family:inherit;font-size:11.5px;font-weight:500;color:var(--mid);cursor:pointer;white-space:nowrap;transition:color .12s ease;}
+.cb-rv-link:hover{color:var(--ink);}
+.cb-rv-link.primary{color:var(--ink);}
+.cb-rv-mrows{padding:6px 0;}
+.cb-rv-mrow{width:100%;border:none;background:transparent;font-family:inherit;text-align:left;padding:11px 18px;display:grid;grid-template-columns:minmax(84px,112px) minmax(54px,70px) 1fr auto;align-items:center;gap:10px;cursor:pointer;transition:background-color .12s ease;}
+.cb-rv-mrow:hover{background:var(--paper);}
+.cb-rv-mrow.on .cb-rv-mname{font-weight:600;}
+.cb-rv-mname{font-size:12.5px;color:var(--ink);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cb-rv-mtag{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cb-rv-mtrack{display:block;height:4px;border-radius:9999px;background:var(--fill2);overflow:hidden;}
+.cb-rv-mfill{display:block;height:100%;border-radius:9999px;opacity:.48;transition:width .24s cubic-bezier(.22,1,.36,1);}
+.cb-rv-mr{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;font-size:12px;color:var(--mid);min-width:34px;white-space:nowrap;}
+.cb-rv-unass{padding:8px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--dim);display:flex;align-items:center;justify-content:space-between;background:var(--paper);}
+@media (max-width:460px){
+  .cb-rv-kv{font-size:16.5px;}
+  .cb-rv-quad-body{grid-template-columns:156px 1fr;padding:10px 10px 10px 6px;gap:4px;}
+  .cb-rv-qrows{padding-left:6px;}
+  .cb-rv-qrow{padding:8px 6px;}
+  .cb-rv-qname{font-size:12px;}
+  .cb-rv-qpct{font-size:12.5px;}
+  .cb-rv-mrow{grid-template-columns:minmax(72px,96px) minmax(48px,64px) 1fr auto;gap:7px;padding:10px 12px;}
+}
+@media (max-width:350px){
+  .cb-rv-quad-body{grid-template-columns:1fr;}
+  .cb-rv-qrows{border-left:none;border-top:1px solid var(--line);padding-left:0;padding-top:8px;}
+}
+
+/* 决策模型库（580px 单栏列表 + 详情子页，严格沿用纸面双主题变量） */
+.cb-mdl-pills{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;margin-bottom:18px;}
+.cb-mdl-pills::-webkit-scrollbar{display:none;}
+.cb-mdl-pill{flex:none;height:28px;padding:0 11px;border-radius:9999px;border:1px solid var(--line);background:transparent;color:var(--mid);font-size:12px;font-weight:400;cursor:pointer;font-family:inherit;white-space:nowrap;transition:all .14s ease;}
+.cb-mdl-pill:hover{color:var(--ink);background:var(--fill2);}
+.cb-mdl-pill.on{background:var(--ink);color:var(--card);border-color:var(--ink);font-weight:500;}
+.cb-mdl-sec{font-size:11px;color:var(--dim);letter-spacing:.03em;margin:0 0 8px 2px;display:flex;align-items:center;justify-content:space-between;}
+.cb-mdl-base{width:100%;text-align:left;font-family:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:20px;cursor:pointer;display:flex;align-items:center;gap:14px;box-shadow:var(--shadow);transition:border-color .14s ease,transform .14s cubic-bezier(.22,1,.36,1);}
+.cb-mdl-base:hover{border-color:var(--lineStrong);}
+.cb-mdl-base:active{transform:scale(.99);}
+.cb-mdl-base-ico{width:42px;height:42px;border-radius:10px;background:var(--fill);display:flex;align-items:center;justify-content:center;flex:none;}
+.cb-mdl-base-main{flex:1;min-width:0;}
+.cb-mdl-base-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px;}
+.cb-mdl-base-name{font-size:14px;font-weight:600;color:var(--ink);}
+.cb-mdl-base-tag{font-size:10.5px;padding:1px 7px;border-radius:9999px;background:var(--fill);color:var(--mid);}
+.cb-mdl-base-desc{font-size:12.5px;color:var(--mid);line-height:1.5;text-wrap:pretty;}
+.cb-mdl-grp{margin-bottom:18px;}
+.cb-mdl-list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);}
+.cb-mdl-row{width:100%;border:none;background:transparent;padding:12px 15px;cursor:pointer;text-align:left;font-family:inherit;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);transition:background-color .12s ease;}
+.cb-mdl-row:last-child{border-bottom:none;}
+.cb-mdl-row:hover{background:var(--paper);}
+.cb-mdl-ico{width:34px;height:28px;border-radius:8px;background:var(--fill);display:inline-flex;align-items:center;justify-content:center;flex:none;}
+.cb-mdl-main{flex:1;min-width:0;}
+.cb-mdl-name{font-size:13.5px;font-weight:600;color:var(--ink);line-height:1.3;margin-bottom:2px;}
+.cb-mdl-one{font-size:12px;color:var(--mid);line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cb-mdl-r{display:inline-flex;align-items:center;gap:6px;flex:none;}
+.cb-mdl-hit{font-size:11px;color:var(--dim);padding:1px 7px;border-radius:9999px;background:var(--fill2);}
+.cb-mdl-card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);animation:cb-rise-in .18s cubic-bezier(.22,1,.36,1) backwards;}
+.cb-mdl-stage{background:var(--paper);border-bottom:1px solid var(--line);padding:16px 18px 18px;}
+.cb-mdl-stage-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap;}
+.cb-mdl-seg{display:inline-flex;background:var(--fill2);padding:2px;border-radius:8px;gap:2px;}
+.cb-mdl-segb{border:none;background:transparent;color:var(--mid);font-size:11.5px;font-weight:500;padding:4px 10px;border-radius:6px;cursor:pointer;font-family:inherit;transition:all .14s ease;}
+.cb-mdl-segb.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.07);}
+.cb-mdl-vis{display:flex;flex-direction:column;align-items:center;gap:12px;padding:6px 0 4px;}
+.cb-mdl-chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;}
+.cb-mdl-cap{text-align:center;font-size:12px;color:var(--mid);line-height:1.55;max-width:380px;text-wrap:pretty;}
+.cb-mdl-body{padding:20px 20px 22px;display:flex;flex-direction:column;gap:18px;}
+.cb-mdl-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11px;color:var(--dim);margin-bottom:6px;}
+.cb-mdl-mtag{padding:1px 8px;border-radius:9999px;background:var(--fill);color:var(--mid);}
+.cb-mdl-title{font-size:20px;font-weight:700;line-height:1.25;color:var(--ink);margin:0 0 8px;text-wrap:balance;}
+.cb-mdl-lead{font-size:14px;color:var(--ink);line-height:1.72;margin:0;text-wrap:pretty;}
+.cb-mdl-box{background:var(--fill);border-radius:12px;padding:13px 15px;display:flex;flex-direction:column;gap:8px;}
+.cb-mdl-box.alt{background:var(--fill2);}
+.cb-mdl-bk{font-size:11px;color:var(--dim);display:flex;align-items:center;gap:6px;}
+.cb-mdl-dot{width:6px;height:6px;border-radius:9999px;display:inline-block;flex:none;}
+.cb-mdl-dot.g{background:var(--green);}
+.cb-mdl-dot.r{background:var(--red);}
+.cb-mdl-ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;}
+.cb-mdl-ul li{font-size:13px;color:var(--ink);line-height:1.58;padding-left:11px;position:relative;text-wrap:pretty;}
+.cb-mdl-ul li::before{content:"·";position:absolute;left:0;color:var(--dim);font-weight:700;}
+.cb-mdl-case{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
+.cb-mdl-ctag{display:inline-block;font-size:11px;font-weight:500;padding:1px 8px;border-radius:9999px;margin-bottom:6px;}
+.cb-mdl-ctag.pos{background:var(--greenBg);color:var(--green);}
+.cb-mdl-ctag.neg{background:var(--redBg);color:var(--red);}
+.cb-mdl-cq{font-size:13px;font-weight:600;color:var(--ink);margin-bottom:4px;line-height:1.5;}
+.cb-mdl-ca{font-size:12.5px;color:var(--mid);line-height:1.6;text-wrap:pretty;}
+.cb-mdl-fold{width:100%;border:none;background:var(--fill2);border-radius:10px;padding:10px 14px;color:var(--mid);font-size:12px;font-family:inherit;display:flex;align-items:center;justify-content:space-between;cursor:pointer;transition:color .14s ease;}
+.cb-mdl-fold:hover{color:var(--ink);}
+.cb-mdl-fold-body{margin-top:8px;padding:12px 14px;border-radius:10px;background:var(--fill2);font-size:12.5px;color:var(--ink);line-height:1.68;text-wrap:pretty;}
+.cb-mdl-brow{width:100%;border:none;text-align:left;font-family:inherit;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;background:var(--fill);font-size:12.5px;cursor:pointer;transition:background-color .14s ease;}
+.cb-mdl-brow:hover{background:var(--fill2);}
+.cb-mdl-brow-l{display:flex;align-items:center;gap:8px;min-width:0;}
+.cb-mdl-btxt{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+/* 视觉舒适度与物理微动效（Press / Directional / Stagger / Scrim / Text Balance / Hover Reveal） */
+@keyframes cb-rise-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes cb-fade-in{from{opacity:0}to{opacity:1}}
+@keyframes cb-pop-in{from{opacity:0;transform:scale(.96) translateY(6px)}to{opacity:1;transform:none}}
+
+.cb-card,.cb-receipt{animation:cb-rise-in .18s cubic-bezier(.22,1,.36,1) backwards;}
+
+.cb-modal-mask,.cb-lightbox{backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:cb-fade-in .16s ease backwards;}
+.cb-drawer-mask.open{backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);}
+.cb-modal,.cb-lightbox img{animation:cb-pop-in .2s cubic-bezier(.22,1,.36,1) backwards;}
+
+.cb-btn,.cb-new-btn,.cb-vcard,.cb-tcard,.cb-chk-row{transition:transform .14s cubic-bezier(.22,1,.36,1),background-color .14s ease,border-color .14s ease,box-shadow .18s ease,opacity .14s ease,color .14s ease;}
+.cb-btn:active:not(:disabled),.cb-new-btn:active:not(:disabled),.cb-vcard:active,.cb-tcard:active,.cb-chk-row:active{transform:scale(.985);}
+.cb-tab:active,.cb-sort-btn:active,.cb-qpill:active,.cb-gear:active,.cb-back:active,.cb-act-link:active:not(:disabled),.cb-del-link:active,.cb-btn-xs:active:not(:disabled){transform:scale(.96);}
+
+.cb-item{border-radius:8px;padding:14px 8px;margin:0 -4px;transition:background-color .14s ease,transform .14s cubic-bezier(.22,1,.36,1);}
+.cb-item:active{transform:scale(.993);}
+.cb-evthumb img{transition:transform .22s cubic-bezier(.22,1,.36,1);}
+.cb-evthumb:hover img{transform:scale(1.035);}
+.cb-chk-row:hover{background:var(--fill);}
+
+.cb-modal-t,.cb-sec-h,.cb-steptitle{text-wrap:balance;}
+.cb-modal-d,.cb-r-claim,.cb-r-user-txt,.cb-r-sm,.cb-r-mid,.cb-ai-advice,.cb-ai-reason{text-wrap:pretty;}
+
+@media (prefers-reduced-motion:reduce){
+  .cb-card,.cb-receipt,.cb-modal-mask,.cb-lightbox,.cb-modal,.cb-lightbox img{animation:none !important;}
+  .cb-btn,.cb-new-btn,.cb-vcard,.cb-tcard,.cb-chk-row,.cb-item,.cb-evthumb img{transition:none !important;transform:none !important;}
+}
 `
 
     /* =========================================================================
@@ -630,8 +873,104 @@ window.__ModuleLoader__.load({
     const stamped = t => { const d = new Date(t); return `${d.getFullYear()}-${mmdd(t)} ${hhmm(t)}` }
     const id = () => 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
     const noStr = n => String(Number(n) || 0).padStart(3, '0')
+    const yymmdd = t => { const d = new Date(t || Date.now()); return `${String(d.getFullYear()).slice(-2)}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}` }
+    const nextDayCode = (ts, bills) => {
+      const prefix = yymmdd(ts)
+      let maxIdx = 0
+      ;(bills || []).forEach(b => {
+        const c = b && b.code
+        if (typeof c === 'string' && c.startsWith(prefix + '-')) {
+          const n = Number(c.slice(prefix.length + 1)) || 0
+          if (n > maxIdx) maxIdx = n
+        } else if (b && b.createdAt && yymmdd(b.createdAt) === prefix) {
+          maxIdx += 1
+        }
+      })
+      return `${prefix}-${maxIdx + 1}`
+    }
+    const codeOf = bill => {
+      if (bill && bill.code) return bill.code
+      const prefix = yymmdd((bill && bill.createdAt) || Date.now())
+      const suffix = (bill && Number(bill.no)) ? String(bill.no) : '1'
+      return `${prefix}-${suffix}`
+    }
     const fileUrl = (billId, file) =>
       `${ORIGIN}/cognitive-bill-api/file?billId=${encodeURIComponent(billId)}&file=${encodeURIComponent(file)}`
+
+    /* 移动端适配：iPhone 相册给的是 HEIC，后端白名单不收；超过 8MB 也过不去。
+       先在浏览器里解码、缩到长边 2400、重编码成 JPEG，再上传。 */
+    const looksLikeImage = f => {
+      const type = String((f && f.type) || '')
+      const name = String((f && f.name) || '')
+      if (type.startsWith('image/')) return true
+      return !type && /\.(heic|heif|jpe?g|png|webp|gif|avif)$/i.test(name)
+    }
+
+    const prepareImageFile = async file => {
+      const type = String(file.type || '')
+      const name = String(file.name || '')
+      const isHeic = /hei[cf]/i.test(type) || /\.(heic|heif)$/i.test(name)
+      const tooBig = file.size > 8 * 1024 * 1024
+      if (!isHeic && !tooBig) return file
+      let bitmap = null
+      try {
+        if (typeof createImageBitmap === 'function') bitmap = await createImageBitmap(file)
+      } catch {}
+      if (!bitmap) {
+        bitmap = await new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(file)
+          const img = new Image()
+          img.onload = () => { URL.revokeObjectURL(url); resolve(img) }
+          img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode-failed')) }
+          img.src = url
+        })
+      }
+      const w = bitmap.width || bitmap.naturalWidth || 0
+      const h = bitmap.height || bitmap.naturalHeight || 0
+      if (!w || !h) throw new Error('decode-failed')
+      const scale = Math.min(1, 2400 / Math.max(w, h))
+      const cw = Math.max(1, Math.round(w * scale))
+      const ch = Math.max(1, Math.round(h * scale))
+      const canvas = document.createElement('canvas')
+      canvas.width = cw
+      canvas.height = ch
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(bitmap, 0, 0, cw, ch)
+      if (bitmap.close) bitmap.close()
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9))
+      if (!blob) throw new Error('encode-failed')
+      const base = name.replace(/\.[^.]+$/, '') || 'photo'
+      return new File([blob], base + '.jpg', { type: 'image/jpeg' })
+    }
+
+    const isIOSLike = () =>
+      /iPad|iPhone|iPod/.test(navigator.userAgent || '') ||
+      (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1)
+
+    /** 导出结果落地：能分享就调系统面板（iOS 上可直接"存储到照片"），
+        否则退回下载；iOS Safari 不支持下载时返回 'preview' 交给界面长按保存。 */
+    const savePngOutput = async (dataUrl, filename) => {
+      try {
+        const blob = await (await fetch(dataUrl)).blob()
+        const file = new File([blob], filename, { type: 'image/png' })
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file] })
+          return 'shared'
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') return 'cancel'
+      }
+      if (isIOSLike()) return 'preview'
+      try {
+        const link = document.createElement('a')
+        link.download = filename
+        link.href = dataUrl
+        link.click()
+        return 'downloaded'
+      } catch {
+        return 'preview'
+      }
+    }
 
     const ANCHOR = { fragile: '脆弱', closed: '封闭自洽', robust: '强韧', antifragile: '反脆弱' }
 
@@ -644,6 +983,42 @@ window.__ModuleLoader__.load({
         })
         return await r.json()
       } catch (e) { return { ok: false, error: String((e && e.message) || e) } }
+    }
+
+    /** SSE：接收阶段进度与逐字增量；不支持流式时抛错，由调用方退回普通请求 */
+    const apiStream = async (p, body, onEvent) => {
+      const r = await fetch(ORIGIN + p, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
+        body: JSON.stringify({ ...body, stream: true }),
+      })
+      const ct = String(r.headers.get('content-type') || '')
+      if (!r.ok || !r.body || !r.body.getReader || !ct.includes('text/event-stream')) {
+        throw new Error('stream-unavailable')
+      }
+      const reader = r.body.getReader()
+      const dec = new TextDecoder()
+      let buf = ''
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buf += dec.decode(value, { stream: true })
+        let cut
+        while ((cut = buf.indexOf('\n\n')) >= 0) {
+          const raw = buf.slice(0, cut)
+          buf = buf.slice(cut + 2)
+          let ev = ''
+          let data = ''
+          for (const line of raw.split('\n')) {
+            if (line.startsWith('event: ')) ev = line.slice(7).trim()
+            else if (line.startsWith('data: ')) data += line.slice(6)
+          }
+          if (!ev) continue
+          let payload = {}
+          try { payload = JSON.parse(data || '{}') } catch {}
+          onEvent(ev, payload)
+        }
+      }
     }
 
     const apiGet = async p => {
@@ -703,13 +1078,26 @@ window.__ModuleLoader__.load({
       return { controllable: stakesJudge(b && b.stake).ok, predictable: q === 'cc' || q === 'uc' }
     }
 
+    const fmtAmount = raw => {
+      const s = String(raw || '').trim()
+      if (!s) return ''
+      const n = Number(s)
+      if (!Number.isFinite(n) || n < 0) return s
+      const clean = (v, dec) => String(Number(v.toFixed(dec)))
+      if (n >= 1e9) return clean(n / 1e9, 2) + 'B'
+      if (n >= 1e6) return clean(n / 1e6, 2) + 'M'
+      if (n >= 1e3) return clean(n / 1e3, 1) + 'K'
+      return s
+    }
+
     const moneyText = (st, lang = 'zh') => {
       const m = modesOf(st)
       const en = lang === 'en'
       if (m.money === 'uncertain') return en ? 'Uncertain' : '不确定'
       if (m.money === 'none') return en ? 'No cash' : '无需现金'
       const pct = `${Number(st.cashPct) || 0}%`
-      return st.cashAmount ? (en ? `${pct} (~${st.cashAmount})` : `${pct}（约 ${st.cashAmount} 元）`) : pct
+      const amt = fmtAmount(st.cashAmount)
+      return amt ? (en ? `${amt} RMB (${pct})` : `${amt} RMB（${pct}）`) : pct
     }
     const timeText = (st, lang = 'zh') => {
       const en = lang === 'en'
@@ -758,20 +1146,20 @@ window.__ModuleLoader__.load({
     function FragilityGlyph({ fragility }) {
       if (fragility === '反脆弱') {
         return h('span', { className: 'cb-frag-glyph', style: { color: 'var(--green)' } },
-          h('svg', { width: 26, height: 16, viewBox: '0 0 26 16', fill: 'none', 'aria-hidden': 'true' },
+          h('svg', { width: 20, height: 12, viewBox: '0 0 26 16', fill: 'none', 'aria-hidden': 'true' },
             h('line', { x1: 2, y1: 12.5, x2: 24, y2: 12.5, stroke: 'currentColor', strokeOpacity: 0.22, strokeWidth: 1, strokeDasharray: '2 2' }),
             h('path', { d: 'M 10 12.5 C 16 12.5, 19.5 9.2, 24 2.5 L 24 12.5 Z', fill: 'currentColor', fillOpacity: 0.18 }),
             h('path', { d: 'M 2 12.5 L 10 12.5 C 16 12.5, 19.5 9.2, 24 2.5', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' })))
       }
       if (fragility === '脆弱') {
         return h('span', { className: 'cb-frag-glyph', style: { color: 'var(--red)' } },
-          h('svg', { width: 26, height: 16, viewBox: '0 0 26 16', fill: 'none', 'aria-hidden': 'true' },
+          h('svg', { width: 20, height: 12, viewBox: '0 0 26 16', fill: 'none', 'aria-hidden': 'true' },
             h('line', { x1: 2, y1: 3.5, x2: 24, y2: 3.5, stroke: 'currentColor', strokeOpacity: 0.22, strokeWidth: 1, strokeDasharray: '2 2' }),
             h('path', { d: 'M 10 3.5 C 16 3.5, 19.5 6.8, 24 13.5 L 24 3.5 Z', fill: 'currentColor', fillOpacity: 0.18 }),
             h('path', { d: 'M 2 3.5 L 10 3.5 C 16 3.5, 19.5 6.8, 24 13.5', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' })))
       }
       return h('span', { className: 'cb-frag-glyph', style: { color: 'var(--ink)' } },
-        h('svg', { width: 26, height: 16, viewBox: '0 0 26 16', fill: 'none', 'aria-hidden': 'true' },
+        h('svg', { width: 20, height: 12, viewBox: '0 0 26 16', fill: 'none', 'aria-hidden': 'true' },
           h('line', { x1: 2, y1: 8.5, x2: 24, y2: 8.5, stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' }),
           h('line', { x1: 2, y1: 5.5, x2: 2, y2: 11.5, stroke: 'currentColor', strokeOpacity: 0.45, strokeWidth: 1.5, strokeLinecap: 'round' }),
           h('line', { x1: 24, y1: 5.5, x2: 24, y2: 11.5, stroke: 'currentColor', strokeOpacity: 0.45, strokeWidth: 1.5, strokeLinecap: 'round' })))
@@ -799,7 +1187,7 @@ window.__ModuleLoader__.load({
       }
 
       return h('span', { className: 'cb-tail-glyph', style: { color: colorVar } },
-        h('svg', { width: 30, height: 14, viewBox: '0 0 32 15', fill: 'none', 'aria-hidden': 'true' },
+        h('svg', { width: 22, height: 12, viewBox: '0 0 32 15', fill: 'none', 'aria-hidden': 'true' },
           h('line', { x1: 2, y1: 13.5, x2: 30, y2: 13.5, stroke: 'currentColor', strokeOpacity: 0.2, strokeWidth: 1, strokeLinecap: 'round' }),
           h('path', { d: fillPath, fill: 'currentColor', fillOpacity: 0.2 }),
           h('path', { d: curvePath, stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' })),
@@ -848,11 +1236,156 @@ window.__ModuleLoader__.load({
     /* =========================================================================
        5. 热敏小票组件（定版：顶部横幅 + 双微图 + 图形化投入 + 单行底栏）
        ========================================================================= */
-    function Paper({ bill, lang = 'zh', warnBorder, noStamp, onRetry, onZoomImg }) {
+    const calcCompactSpend = (bill, lang = 'zh') => {
+      const en = lang === 'en'
+      const s = bill.stake || {}
+      const rc = bill.reconcile || {}
+      const rm = (rc.metrics && typeof rc.metrics === 'object') ? rc.metrics : {}
+      const parseNum = v => {
+        const m = String(v || '').replace(/,/g, '').match(/-?\d+(?:\.\d+)?/)
+        return m ? Number(m[0]) : 0
+      }
+      const fmtCompactAmt = n => {
+        const a = Math.abs(Number(n) || 0)
+        if (a >= 1e9) return (a / 1e9).toFixed(1).replace(/\.0$/, '') + 'B'
+        if (a >= 1e6) return (a / 1e6).toFixed(1).replace(/\.0$/, '') + 'M'
+        if (a >= 1e4) return (a / 1e3).toFixed(1).replace(/\.0$/, '') + 'K'
+        return String(Math.round(a))
+      }
+
+      // 1. 时间消耗（动态沙漏比例：优先识别实际发生里的明文耗时，未提及再回退结账时间戳差）
+      let timeRatio = 0
+      let timeLabel = '—'
+      const cAt = Number(bill.createdAt) || 0
+      const sAt = Number(bill.settle && bill.settle.at) || 0
+      const estDays = (s.timeMode === 'locked' || (!s.timeMode && Number(s.days) > 0)) ? (Number(s.days) || 0) : 0
+      const parseExplicitDurationMs = txt => {
+        const m = String(txt || '').match(/(?:实际|总共|一共|共|仅|只)?(?:花了?|用了?|耗时|耗掉|用时|历时|磨掉|折腾了?)\s*(?:了)?\s*(半|\d+(?:\.\d+)?)\s*(?:个)?\s*(小时|钟头|天|日|分钟|分|周|(?:hrs?|hours?|h|days?|d|mins?|m)\b)/i)
+        if (!m) return 0
+        const v = m[1] === '半' ? 0.5 : Number(m[1])
+        if (!Number.isFinite(v) || v <= 0) return 0
+        const u = m[2].toLowerCase()
+        if (u === '小时' || u === '钟头' || u.startsWith('h')) return v * 3600000
+        if (u === '天' || u === '日' || u.startsWith('d')) return v * 86400000
+        if (u === '周') return v * 7 * 86400000
+        if (u === '分钟' || u === '分' || u.startsWith('m')) return v * 60000
+        return 0
+      }
+      const explicitMs = parseExplicitDurationMs(bill.settle && bill.settle.text)
+      const ms = explicitMs > 0 ? explicitMs : (cAt > 0 && sAt >= cAt ? (sAt - cAt) : -1)
+      if (ms >= 0) {
+        if (estDays > 0) {
+          const rawPct = Math.max(1, Math.round((ms / (estDays * 86400000)) * 100))
+          timeRatio = Math.min(1, rawPct / 100)
+          timeLabel = rawPct > 200 ? '-200%+' : `-${rawPct}%`
+        } else {
+          timeRatio = 0.5
+          timeLabel = ms < 86400000
+            ? `-${Math.max(1, Math.round(ms / 3600000))}h`
+            : `-${Math.max(1, Math.round(ms / 86400000))}${en ? 'd' : '天'}`
+        }
+      } else if (estDays > 0) {
+        timeRatio = 0.5
+        timeLabel = `-${estDays}${en ? 'd' : '天'}`
+      }
+
+      // 2. 金钱消耗（动态储蓄罐水位：0 空心，0<r<=1 波浪水位，>1 全实）
+      let moneyRatio = 0
+      let moneyLabel = '0'
+      const isNoCash = s.moneyMode === 'none' || (!s.moneyMode && s.cashPct === 0)
+      const estAmt = parseNum(s.cashAmount)
+      const actAmt = parseNum(rm.moneyActual)
+      const hasDelta = /[+-]?\d/.test(String(rm.moneyDelta || ''))
+      const deltaNum = hasDelta ? parseNum(rm.moneyDelta) : 0
+
+      if (actAmt > 0 && estAmt > 0) {
+        const rawPct = Math.max(1, Math.round((actAmt / estAmt) * 100))
+        moneyRatio = rawPct / 100
+        moneyLabel = rawPct > 200 ? '-200%+' : `-${rawPct}%`
+      } else if (hasDelta && String(rm.moneyDelta || '').includes('%')) {
+        const rawPct = Math.max(1, Math.round(100 + deltaNum))
+        moneyRatio = rawPct / 100
+        moneyLabel = rawPct > 200 ? '-200%+' : `-${rawPct}%`
+      } else if (actAmt > 0) {
+        moneyRatio = 1.1
+        moneyLabel = `-${fmtCompactAmt(actAmt)}`
+      } else if (isNoCash) {
+        moneyRatio = 0
+        moneyLabel = '0'
+      } else if (estAmt > 0) {
+        moneyRatio = 0.65
+        moneyLabel = `-${fmtCompactAmt(estAmt)}`
+      } else if (Number(s.cashPct) > 0) {
+        moneyRatio = 0.65
+        moneyLabel = `-${Number(s.cashPct)}%`
+      } else {
+        moneyRatio = 0
+        moneyLabel = '—'
+      }
+
+      return { timeRatio, timeLabel, moneyRatio, moneyLabel }
+    }
+
+    function HourglassGlyph({ ratio = 0.5, uid = 'hg' }) {
+      const r = Math.max(0, Math.min(1, Number(ratio) || 0))
+      const topH = (1 - r) * 4.6
+      const botH = r * 4.8
+      const topY = 7.4 - topH
+      const botY = 13.5 - botH
+      return h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+        h('defs', null,
+          h('clipPath', { id: `${uid}-t` }, h('path', { d: 'M4.2 2.5H11.8L8.6 7.4H7.4Z' })),
+          h('clipPath', { id: `${uid}-b` }, h('path', { d: 'M7.4 8.6H8.6L11.8 13.5H4.2Z' }))),
+        topH > 0.2 ? h('rect', { x: 3, y: topY, width: 10, height: topH + 0.3, fill: 'currentColor', fillOpacity: 0.4, clipPath: `url(#${uid}-t)` }) : null,
+        botH > 0.2 ? h('rect', { x: 3, y: botY, width: 10, height: botH + 0.3, fill: 'currentColor', clipPath: `url(#${uid}-b)` }) : null,
+        h('path', {
+          d: 'M3 2H13M3 14H13M4 2V3.2C4 5.2 6.8 6.8 7.5 8C6.8 9.2 4 10.8 4 12.8V14M12 2V3.2C12 5.2 9.2 6.8 8.5 8C9.2 9.2 12 10.8 12 12.8V14',
+          stroke: 'currentColor', strokeWidth: 1.25, strokeLinecap: 'round', strokeLinejoin: 'round',
+        }))
+    }
+
+    function PiggyGlyph({ ratio = 0, uid = 'pg' }) {
+      const r = Math.max(0, Number(ratio) || 0)
+      const full = r > 1
+      const bodyD = 'M14.5 7.2C14.5 4.8 12.2 3.2 9.1 3.2C6 3.2 3.7 4.8 3.7 7.2C3.7 8.4 4.2 9.5 5 10.3V12.5H6.8V11.3C7.5 11.5 8.3 11.6 9.1 11.6C9.9 11.6 10.7 11.5 11.4 11.3V12.5H13.2V10.3C14 9.5 14.5 8.4 14.5 7.2Z'
+      const waveY = 12.4 - Math.min(1, r) * 8.4
+      return h('svg', { width: 15, height: 14, viewBox: '0 0 18 16', fill: 'none', 'aria-hidden': 'true' },
+        !full && r > 0 ? h('defs', null, h('clipPath', { id: `${uid}-c` }, h('path', { d: bodyD }))) : null,
+        full
+          ? h('path', { d: bodyD, fill: 'currentColor', fillOpacity: 0.88, stroke: 'currentColor', strokeWidth: 1.15, strokeLinejoin: 'round' })
+          : h(React.Fragment, null,
+            r > 0 ? h('path', {
+              d: `M2 ${waveY} Q5.5 ${waveY - 1.3} 9 ${waveY} T16 ${waveY} L16 14 L2 14 Z`,
+              fill: 'currentColor', fillOpacity: 0.72, clipPath: `url(#${uid}-c)`,
+            }) : null,
+            h('path', { d: bodyD, stroke: 'currentColor', strokeWidth: 1.15, strokeLinejoin: 'round' })),
+        h('path', { d: 'M14.5 6.8H16.2V8.8H14.5', stroke: 'currentColor', strokeWidth: 1.15, strokeLinejoin: 'round' }),
+        h('path', { d: 'M11.6 3.4L12.6 1.8L13.5 3.8', stroke: 'currentColor', strokeWidth: 1.1, strokeLinejoin: 'round' }),
+        h('line', {
+          x1: 7.4, y1: 5.2, x2: 10.4, y2: 5.2,
+          stroke: full ? 'var(--stub)' : 'currentColor',
+          strokeWidth: full ? 1.3 : 1.1, strokeLinecap: 'round',
+        }))
+    }
+
+    function ElapsedText({ startAt, lang = 'zh' }) {
+      const [now, setNow] = useState(Date.now())
+      useEffect(() => {
+        const id = setInterval(() => setNow(Date.now()), 1000)
+        return () => clearInterval(id)
+      }, [])
+      const base = Number(startAt) || now
+      const sec = Math.max(0, Math.round((now - base) / 1000))
+      return h('span', { className: 'cb-elapsed' }, lang === 'en' ? `${sec}s` : `用时 ${sec} 秒`)
+    }
+
+    function Paper({ bill, lang = 'zh', warnBorder, noStamp, onRetry, onZoomImg, onOpenModel }) {
       const s = bill.stake || {}
       const sv = stakeVisualOf(s)
       const ev = (bill.evaluation && bill.evaluation.evalStatus) ? bill.evaluation : null
       const legacy = !ev && bill.anchor ? bill.anchor : null
+      const rc = bill.reconcile || null
+      const hasLegacyAudit = Boolean(bill.audit && Array.isArray(bill.audit.checks) && bill.audit.checks.length)
 
       const fragCls = ev && ev.evalStatus === 'valid'
         ? (ev.fragility === '脆弱' ? 'fragile' : ev.fragility === '反脆弱' ? 'antifragile' : 'robust')
@@ -881,143 +1414,189 @@ window.__ModuleLoader__.load({
           onRetry ? h('button', { className: 'cb-retry', onClick: () => onRetry(kind) }, tr(lang, 'retry')) : null)
       }
 
-      // 顶部 AI 评估横幅内容
-      let bannerInner
-      if (!ev && !legacy && bill.anchorPending) {
-        bannerInner = h('div', { className: 'cb-load' }, h('span', { className: 'cb-spin' }), tr(lang, 'generating'))
-      } else if (!ev && !legacy && bill.anchorFailed) {
-        bannerInner = failRow(bill.anchorError, 'anchor')
-      } else if (ev && ev.evalStatus === 'valid') {
-        bannerInner = h(React.Fragment, null,
-          h('div', { className: 'cb-ai-top' },
-            h('span', { className: 'cb-ai-big ' + fragCls }, fragLabel(lang, ev.fragility)),
-            h(FragilityGlyph, { fragility: ev.fragility }),
-            verdictPill),
-          ev.advice ? h('div', { className: 'cb-ai-advice' }, ev.advice) : null,
-          ev.domainReason ? h('div', { className: 'cb-ai-reason' }, ev.domainReason) : null,
-          h('div', { className: 'cb-glyph-row' },
-            h('div', { className: 'cb-glyph-unit' },
-              h(MiniQuad, { ev }),
-              h('div', { className: 'cb-dim-txt' },
-                h('span', { className: ev.inputControllable ? 'cb-dim-pos' : 'cb-dim-neg red' }, ev.inputControllable ? tr(lang, 'inCtrl') : tr(lang, 'inUnctrl')),
-                h('span', { className: 'cb-dim-sep' }, '·'),
-                h('span', { className: ev.resultPredictable ? 'cb-dim-pos' : (ev.inputControllable ? 'cb-dim-pos green' : 'cb-dim-neg') }, ev.resultPredictable ? tr(lang, 'resPred') : tr(lang, 'resUnpred')))),
-            h(TailGlyph, { domain: ev.domain, lang })))
-      } else if (legacy) {
-        bannerInner = h(React.Fragment, null,
-          h('div', { className: 'cb-ai-top' },
-            h('span', { className: 'cb-ai-big ' + fragCls }, fragLabel(lang, ANCHOR[legacy.anchorType])),
-            verdictPill),
-          legacy.quote ? h('div', { className: 'cb-ai-advice' }, '「' + legacy.quote + '」') : null,
-          legacy.why ? h('div', { className: 'cb-ai-reason' }, legacy.why) : null)
-      } else {
-        bannerInner = h('div', { className: 'cb-ai-reason' }, tr(lang, 'noEval'))
+      const linkProps = mid => onOpenModel ? {
+        className: 'cb-frag-item cb-glyph-link',
+        role: 'button',
+        tabIndex: 0,
+        onClick: () => onOpenModel(mid),
+        onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenModel(mid) } },
+      } : { className: 'cb-frag-item' }
+
+      const renderBadgeRow = (coordObj, modelsList, allowLegacyFallback = false) => {
+        const hasCoord = coordObj && typeof coordObj.inputControllable === 'boolean'
+        const list = Array.isArray(modelsList) && modelsList.length > 0 ? modelsList.slice(0, 2) : null
+        if (!hasCoord && !list && !(allowLegacyFallback && ev)) return null
+        return h('div', { className: 'cb-glyph-row' },
+          hasCoord ? h('div', {
+            className: 'cb-glyph-unit' + (onOpenModel ? ' cb-glyph-link' : ''),
+            role: onOpenModel ? 'button' : undefined,
+            tabIndex: onOpenModel ? 0 : undefined,
+            onClick: onOpenModel ? () => onOpenModel('decision-quad') : undefined,
+            onKeyDown: onOpenModel ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenModel('decision-quad') } } : undefined,
+          },
+            h(MiniQuad, { ev: coordObj }),
+            h('div', { className: 'cb-dim-txt' },
+              h('span', { className: coordObj.inputControllable ? 'cb-dim-pos' : 'cb-dim-neg red' }, coordObj.inputControllable ? tr(lang, 'inCtrlShort') : tr(lang, 'inUnctrlShort')),
+              h('span', { className: 'cb-dim-sep' }, '·'),
+              h('span', { className: coordObj.resultPredictable ? 'cb-dim-pos' : (coordObj.inputControllable ? 'cb-dim-pos green' : 'cb-dim-neg') }, coordObj.resultPredictable ? tr(lang, 'resPredShort') : tr(lang, 'resUnpredShort')))) : h('div', null),
+          h('div', { className: 'cb-glyph-right' },
+            list
+              ? list.map(m => h('span', { key: m.id, ...linkProps(m.id) },
+                h(ModelGlyph, { id: m.id, stateKey: m.state, tone: m.tone }),
+                h('span', { className: 'cb-frag-lbl', style: { color: toneVar(m.tone) } }, modelStateLabel(m, lang))))
+              : (allowLegacyFallback && ev ? h(React.Fragment, null,
+                h('span', linkProps('fragility'),
+                  h(FragilityGlyph, { fragility: ev.fragility }),
+                  h('span', { className: 'cb-frag-lbl ' + fragCls }, fragLabel(lang, ev.fragility))),
+                ev.domain ? h('span', linkProps('fat-tail'), h(TailGlyph, { domain: ev.domain, lang })) : null) : null)))
       }
 
-      // 事后区（实际发生 + 结账复盘 / 逃单研判）
-      const postBlocks = []
-      const hasPost = !!(bill.settle || bill.reconcile || bill.auditPending || bill.auditFailed || (bill.audit && bill.audit.checks) || bill.status === 'skipped')
-      if (hasPost) {
-        postBlocks.push(h('div', { key: 'hr', className: 'cb-r-rule-soft' }))
+      // 上半纯白用户区：结账后的「实际发生 + 实证」
+      let actualBlock = null
+      if (bill.settle) {
+        const links = bill.settle.links || []
+        const files = bill.settle.files || []
+        actualBlock = h('div', { className: 'cb-r-gap' },
+          h('div', { className: 'cb-r-sec' }, tr(lang, 'actual')),
+          h('div', { className: 'cb-r-user-txt' }, bill.settle.text || ''),
+          links.length ? h('div', { className: 'cb-r-kv', style: { marginTop: '6px' } },
+            h('span', { className: 'k' }, tr(lang, 'linksLbl')),
+            h('span', { className: 'v cb-mono', style: { fontSize: '11.5px' } }, links.join(' / '))) : null,
+          files.length ? h('div', { className: 'cb-evgrid' },
+            files.map(f => {
+              const src = fileUrl(bill.id, f)
+              return h('div', { key: f, className: 'cb-evthumb', onClick: () => onZoomImg && onZoomImg(src) },
+                h('img', { src, alt: tr(lang, 'evidenceAlt') }))
+            })) : null)
+      }
 
-        if (bill.settle) {
-          const links = bill.settle.links || []
-          const files = bill.settle.files || []
-          postBlocks.push(h('div', { key: 'st' },
-            h('div', { className: 'cb-r-sec' }, tr(lang, 'actual')),
-            h('div', { className: 'cb-r-sm' }, bill.settle.text || ''),
-            links.length ? h('div', { className: 'cb-r-kv', style: { marginTop: '6px' } },
-              h('span', { className: 'k' }, tr(lang, 'linksLbl')),
-              h('span', { className: 'v cb-mono', style: { fontSize: '11.5px' } }, links.join(' / '))) : null,
-            files.length ? h('div', { className: 'cb-evgrid' },
-              files.map(f => {
-                const src = fileUrl(bill.id, f)
-                return h('div', { key: f, className: 'cb-evthumb', onClick: () => onZoomImg && onZoomImg(src) },
-                  h('img', { src, alt: tr(lang, 'evidenceAlt') }))
-              })) : null))
-        }
+      // 结账单 AI 洞察直接覆盖挂账单 AI 洞察：单张账单永远只有一个 AI 洞察区
+      const useSettledAi = Boolean(bill.settle && (bill.auditPending || bill.auditFailed || rc || hasLegacyAudit))
+      let stubTitle = ''
+      let stubBody = null
 
-        const rc = bill.reconcile || null
-        if (bill.settle && !rc && bill.auditPending) {
-          postBlocks.push(h('div', { key: 'rc-ld', className: 'cb-r-gap' },
-            h('div', { className: 'cb-r-sec' }, tr(lang, 'reconcile')),
-            h('div', { className: 'cb-load' }, h('span', { className: 'cb-spin' }), tr(lang, 'generating'))))
-        } else if (bill.settle && !rc && bill.auditFailed) {
-          postBlocks.push(h('div', { key: 'rc-fl', className: 'cb-r-gap' },
-            h('div', { className: 'cb-r-sec' }, tr(lang, 'reconcile')),
-            failRow(bill.auditError, 'audit')))
+      if (useSettledAi) {
+        stubTitle = tr(lang, 'reconcile')
+        if (bill.auditPending) {
+          const draft = String(bill.auditDraft || '')
+          const phaseTxt = bill.auditPhase === 'write'
+            ? (lang === 'en' ? 'Writing…' : '正在撰写')
+            : (lang === 'en' ? 'Reading…' : '正在识别')
+          stubBody = draft
+            ? h(React.Fragment, null,
+              h('div', { className: 'cb-ai-advice' }, draft, h('span', { className: 'cb-caret' })),
+              h('div', { className: 'cb-stream-meta' }, phaseTxt, '·', h(ElapsedText, { startAt: bill.pendingAt, lang })))
+            : h('div', { className: 'cb-stream-meta', style: { marginTop: 0 } },
+              h('span', { className: 'cb-spin' }), phaseTxt, '·', h(ElapsedText, { startAt: bill.pendingAt, lang }))
+        } else if (bill.auditFailed) {
+          stubBody = failRow(bill.auditError, 'audit')
         } else if (rc) {
-          postBlocks.push(h('div', { key: 'rc', className: 'cb-r-gap' },
-            h('div', { className: 'cb-r-sec' }, tr(lang, 'reconcile')),
-            h('div', { className: 'cb-rec-box ' + (bill.verdict === 'win' ? 'win' : 'lose') },
-              rc.prediction ? h('div', { className: 'cb-r-sm' }, rc.prediction) : null,
-              rc.structure ? h('div', { className: 'cb-r-mid' }, rc.structure) : null)))
-        } else if (bill.audit && bill.audit.checks) {
-          postBlocks.push(h('div', { key: 'au', className: 'cb-r-gap' },
-            h('div', { className: 'cb-r-sec' }, tr(lang, 'auditLbl')),
-            bill.audit.checks.map((c, i) => h('div', { key: i, className: 'cb-r-kv' },
-              h('span', { className: 'k' }, c.point),
-              h('span', { className: 'v', style: c.hit === 'miss' ? { color: 'var(--amberInk)' } : null },
-                (c.hit === 'hit' ? '✓ ' : c.hit === 'miss' ? '✗ ' : '? ') + c.found)))))
+          const sp = calcCompactSpend(bill, lang)
+          const uid = String(bill.id || 'b').replace(/[^a-zA-Z0-9]/g, '').slice(-8) || 'b'
+          const rcText = rc.summary || [rc.prediction, rc.structure].filter(Boolean).join('\n')
+          const rcCoord = typeof rc.inputControllable === 'boolean'
+            ? { inputControllable: rc.inputControllable, resultPredictable: rc.resultPredictable === true }
+            : (ev && ev.evalStatus === 'valid' ? ev : null)
+          const rcModels = Array.isArray(rc.models) && rc.models.length > 0
+            ? rc.models
+            : (ev && Array.isArray(ev.models) ? ev.models : null)
+          stubBody = h(React.Fragment, null,
+            rcText ? h('div', { className: 'cb-ai-advice' }, rcText) : null,
+            h('div', { className: 'cb-spend-row' },
+              h('span', { className: 'cb-spend-item' },
+                h(HourglassGlyph, { ratio: sp.timeRatio, uid: `hg-${uid}` }),
+                h('span', null, sp.timeLabel)),
+              h('span', { className: 'cb-spend-sep' }),
+              h('span', { className: 'cb-spend-item' },
+                h(PiggyGlyph, { ratio: sp.moneyRatio, uid: `pg-${uid}` }),
+                h('span', null, sp.moneyLabel))),
+            h('div', { className: 'cb-ai-note' }, tr(lang, 'aiDebugNote')),
+            renderBadgeRow(rcCoord, rcModels, false))
+        } else if (hasLegacyAudit) {
+          stubTitle = tr(lang, 'auditLbl')
+          stubBody = bill.audit.checks.map((c, i) => h('div', { key: i, className: 'cb-r-kv' },
+            h('span', { className: 'k' }, c.point),
+            h('span', { className: 'v', style: c.hit === 'miss' ? { color: 'var(--amberInk)' } : null },
+              (c.hit === 'hit' ? '✓ ' : c.hit === 'miss' ? '✗ ' : '? ') + c.found)))
         }
-
-        if (bill.status === 'skipped') {
-          if (bill.skipPending) {
-            postBlocks.push(h('div', { key: 'sk-ld', className: bill.settle ? 'cb-r-gap' : '' },
-              h('div', { className: 'cb-r-sec' }, tr(lang, 'skipAudit')),
-              h('div', { className: 'cb-load' }, h('span', { className: 'cb-spin' }), tr(lang, 'generating'))))
-          } else if (bill.skipFailed) {
-            postBlocks.push(h('div', { key: 'sk-fl', className: bill.settle ? 'cb-r-gap' : '' },
-              h('div', { className: 'cb-r-sec' }, tr(lang, 'skipAudit')),
-              failRow(bill.skipError, 'skip')))
-          } else if (bill.skipAudit && (bill.skipAudit.reasons || []).length) {
-            postBlocks.push(h('div', { key: 'sk', className: bill.settle ? 'cb-r-gap' : '' },
-              h('div', { className: 'cb-r-sec' }, tr(lang, 'skipAudit')),
-              bill.skipAudit.reasons.map((r, i) => h('div', { key: i, className: 'cb-r-sm', style: { color: 'var(--mid)', padding: '2px 0' } }, '· ' + r.text))))
-          }
+      } else if (ev || legacy || bill.anchorPending || bill.anchorFailed) {
+        stubTitle = tr(lang, 'aiEval')
+        if (bill.anchorPending) {
+          const draft = String(bill.anchorDraft || '')
+          const phaseTxt = bill.anchorPhase === 'write'
+            ? (lang === 'en' ? 'Writing…' : '正在撰写')
+            : (lang === 'en' ? 'Checking…' : '正在识别')
+          stubBody = draft
+            ? h(React.Fragment, null,
+              h('div', { className: 'cb-ai-advice' }, draft, h('span', { className: 'cb-caret' })),
+              h('div', { className: 'cb-stream-meta' }, phaseTxt, '·', h(ElapsedText, { startAt: bill.pendingAt, lang })))
+            : h('div', { className: 'cb-stream-meta', style: { marginTop: 0 } },
+              h('span', { className: 'cb-spin' }), phaseTxt, '·', h(ElapsedText, { startAt: bill.pendingAt, lang }))
+        } else if (bill.anchorFailed) {
+          stubBody = failRow(bill.anchorError, 'anchor')
+        } else if (ev && ev.evalStatus === 'valid') {
+          stubBody = h(React.Fragment, null,
+            ev.advice ? h('div', { className: 'cb-ai-advice' }, ev.advice) : null,
+            ev.domainReason ? h('div', { className: 'cb-ai-reason' }, ev.domainReason) : null,
+            h('div', { className: 'cb-ai-note' }, tr(lang, 'aiDebugNote')),
+            renderBadgeRow(ev, ev.models, true))
+        } else if (legacy) {
+          stubBody = h(React.Fragment, null,
+            legacy.quote ? h('div', { className: 'cb-ai-advice' }, '「' + legacy.quote + '」') : null,
+            legacy.why ? h('div', { className: 'cb-ai-reason' }, legacy.why) : null,
+            h('div', { className: 'cb-ai-note' }, tr(lang, 'aiDebugNote')),
+            h('div', { className: 'cb-glyph-row' },
+              h('span', { className: 'cb-frag-item' },
+                h('span', { className: 'cb-frag-lbl ' + fragCls }, fragLabel(lang, ANCHOR[legacy.anchorType])))))
+        } else {
+          stubBody = h('div', { className: 'cb-ai-reason', style: { marginTop: 0 } }, tr(lang, 'noEval'))
         }
       }
 
       const todayDue = bill.status === 'open' && isDueToday(bill.dueAt)
       const dueStr = !bill.dueAt
-        ? `${tr(lang, 'due')} ${tr(lang, 'unlocked')}`
+        ? (lang === 'en' ? `${tr(lang, 'due')} ${tr(lang, 'unlocked')}` : `${tr(lang, 'unlocked')}${tr(lang, 'due')}`)
         : todayDue
           ? tr(lang, 'dueToday')
-          : `${tr(lang, 'due')} ${mmdd(bill.dueAt)}`
+          : (lang === 'en' ? `${tr(lang, 'due')} ${mmdd(bill.dueAt)}` : `${mmdd(bill.dueAt)} ${tr(lang, 'due')}`)
       const dueCls = (!bill.dueAt || todayDue) ? 'warn' : ''
+      const otherValCls = sv.otherState === 'uncertain' ? 'warn' : sv.otherState === 'none' ? 'muted' : ''
+      const hasAiSection = Boolean(stubBody)
+      const footNode = h('div', { className: 'cb-foot', style: hasAiSection ? null : { borderTopColor: 'var(--line)', marginTop: actualBlock ? '20px' : '0' } },
+        h('div', { className: 'cb-foot-row' },
+          h('span', { className: 'cb-foot-times cb-mono' },
+            h('span', { className: 'cb-foot-due ' + dueCls }, dueStr)),
+          h('span', { className: 'cb-foot-no cb-mono' }, '#BG-' + codeOf(bill))))
 
       return h('div', { className: 'cb-receipt' + (warnBorder ? ' warn-border' : '') },
-        h('div', { className: 'cb-banner ' + fragCls },
-          stampNode,
-          h('div', { className: 'cb-r-sec', style: { marginBottom: '6px' } }, tr(lang, 'aiEval')),
-          bannerInner),
-        h('div', { className: 'cb-r-pad' },
-          h('div', null,
-            h('div', { className: 'cb-r-sec' }, tr(lang, 'pred')),
-            h('div', { className: 'cb-r-claim' }, bill.claim || '')),
-          h('div', { className: 'cb-r-gap' },
-            h('div', { className: 'cb-r-sec' }, tr(lang, 'stake')),
-            h('div', { className: 'cb-stake-grid' },
-              h('div', { className: 'cb-stake-cell' },
-                h('div', { className: 'cb-stake-top' },
-                  h('span', { className: 'cb-stake-k' }, tr(lang, 'money')),
-                  h(MeterBars, { level: sv.money.level, tone: sv.money.tone })),
-                h('div', { className: 'cb-stake-val ' + sv.money.valCls }, moneyText(s, lang))),
-              h('div', { className: 'cb-stake-cell' },
-                h('div', { className: 'cb-stake-top' },
-                  h('span', { className: 'cb-stake-k' }, tr(lang, 'time')),
-                  h(MeterBars, { level: sv.time.level, tone: sv.time.tone })),
-                h('div', { className: 'cb-stake-val ' + sv.time.valCls }, timeText(s, lang)))),
-            h('div', { className: 'cb-other-row' },
+        // 上半纯白：100% 属于用户的记录（预判 → 投入 → 实际发生与实证）
+        h('div', { className: 'cb-r-user' + ((actualBlock || !hasAiSection) ? ' has-actual' : '') },
+          verdictPill
+            ? h(React.Fragment, null,
+              h('div', { className: 'cb-r-head settled' }, verdictPill, stampNode),
+              h('div', { className: 'cb-r-sec' }, tr(lang, 'pred')))
+            : h('div', { className: 'cb-r-head' },
+              h('div', { className: 'cb-r-sec', style: { marginBottom: 0 } }, tr(lang, 'pred')),
+              stampNode),
+          h('div', { className: 'cb-r-claim' }, bill.claim || ''),
+          h('div', { className: 'cb-stake-ledger' + (actualBlock ? ' with-bottom' : '') },
+            h('div', { className: 'cb-sg-top' },
+              h('div', { className: 'cb-sg-cell' },
+                h('span', { className: 'cb-stake-k' }, tr(lang, 'money')),
+                h('span', { className: 'cb-stake-val ' + sv.money.valCls }, moneyText(s, lang))),
+              h('div', { className: 'cb-sg-cell' },
+                h('span', { className: 'cb-stake-k' }, tr(lang, 'time')),
+                h('span', { className: 'cb-stake-val ' + sv.time.valCls }, timeText(s, lang)))),
+            h('div', { className: 'cb-sg-bot' },
               h('span', { className: 'cb-stake-k' }, tr(lang, 'otherShort')),
-              h('span', { className: 'cb-other-v ' + (sv.otherState === 'uncertain' ? 'warn' : sv.otherState === 'none' ? 'muted' : '') },
-                h('span', { className: 'cb-odot ' + sv.otherState }),
-                h('span', null, otherText(s, lang))))),
-          postBlocks,
-          h('div', { className: 'cb-foot' },
-            h('div', { className: 'cb-foot-row' },
-              h('span', { className: 'cb-foot-meta cb-mono' }, '#BG-' + noStr(bill.no) + ' · ' + stamped(bill.createdAt || Date.now())),
-              h('span', { className: 'cb-foot-due cb-mono ' + dueCls }, dueStr)))))
+              h('span', { className: 'cb-stake-val ' + otherValCls }, otherText(s, lang)))),
+          actualBlock,
+          !hasAiSection ? footNode : null),
+        // 下半浅灰：唯一 AI 洞察区（结账后覆盖挂账洞察，顶行右侧留空）
+        hasAiSection ? h('div', { className: 'cb-r-stub' },
+          h('div', { className: 'cb-r-sec' }, stubTitle),
+          stubBody,
+          footNode) : null)
     }
 
     /* =========================================================================
@@ -1156,6 +1735,121 @@ window.__ModuleLoader__.load({
       ctx.restore()
     }
 
+    const drawCanvasModelGlyph = (ctx, id, stateKey, x, y, color) => {
+      if (id === 'fragility') {
+        const f = stateKey === 'fragile' ? '脆弱' : stateKey === 'robust' ? '强韧' : '反脆弱'
+        ctx.save(); ctx.translate(x, y); ctx.scale(0.84, 0.84); drawCanvasFragility(ctx, f, 0, 0, color); ctx.restore()
+        return
+      }
+      if (id === 'fat-tail') {
+        const d = stateKey === 'right-tail' ? '右肥尾' : stateKey === 'left-tail' ? '左肥尾' : '薄尾'
+        ctx.save(); ctx.translate(x, y + 0.5); ctx.scale(0.72, 0.78); drawCanvasTail(ctx, d, 0, 0, color); ctx.restore()
+        return
+      }
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.scale(20 / 24, 12 / 14)
+      ctx.strokeStyle = color
+      ctx.fillStyle = color
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.lineWidth = 1.6
+      if (id === 'one-two-way-door') {
+        if (stateKey === 'two-way') {
+          ctx.beginPath(); ctx.moveTo(3, 4.5); ctx.lineTo(20, 4.5); ctx.moveTo(16.5, 1.8); ctx.lineTo(20.5, 4.5); ctx.lineTo(16.5, 7.2); ctx.stroke()
+          ctx.globalAlpha = 0.65
+          ctx.beginPath(); ctx.moveTo(21, 9.5); ctx.lineTo(4, 9.5); ctx.moveTo(7.5, 6.8); ctx.lineTo(3.5, 9.5); ctx.lineTo(7.5, 12.2); ctx.stroke()
+        } else {
+          ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(12, 2); ctx.lineTo(12, 12); ctx.stroke()
+          ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(3, 7); ctx.lineTo(20, 7); ctx.moveTo(16, 3.5); ctx.lineTo(20.5, 7); ctx.lineTo(16, 10.5); ctx.stroke()
+        }
+      } else if (id === 'opportunity-cost') {
+        ctx.beginPath(); ctx.moveTo(3, 7); ctx.lineTo(10, 7); ctx.lineTo(19, 3); ctx.moveTo(10, 7); ctx.lineTo(19, 11); ctx.stroke()
+        ctx.beginPath(); ctx.arc(19, 3, 1.5, 0, Math.PI * 2); ctx.fill()
+      } else if (id === 'sunk-cost') {
+        ctx.globalAlpha = 0.35; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(3, 7); ctx.lineTo(21, 7); ctx.stroke()
+        ctx.globalAlpha = 1; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(6, 3); ctx.lineTo(6, 11); ctx.moveTo(12, 5); ctx.lineTo(12, 12); ctx.moveTo(18, 4); ctx.lineTo(18, 10); ctx.stroke()
+      } else if (id === 'planning-fallacy') {
+        if (stateKey === 'bounded') {
+          roundRect(ctx, 2, 5, 15, 4, 2); ctx.fill()
+          ctx.beginPath(); ctx.moveTo(20, 2); ctx.lineTo(20, 12); ctx.stroke()
+        } else {
+          roundRect(ctx, 2, 2.5, 8, 3.2, 1.5); ctx.fill()
+          ctx.lineWidth = 1.3; ctx.setLineDash([2, 1.5]); roundRect(ctx, 2, 8.2, 19, 3.2, 1.5); ctx.stroke()
+        }
+      } else if (id === 'falsifiability') {
+        if (stateKey === 'clean') {
+          ctx.beginPath(); ctx.arc(4, 7, 2, 0, Math.PI * 2); ctx.fill()
+          ctx.beginPath(); ctx.moveTo(7, 7); ctx.lineTo(19, 7); ctx.moveTo(16, 4); ctx.lineTo(19.5, 7); ctx.lineTo(16, 10); ctx.stroke()
+        } else {
+          ctx.beginPath(); ctx.moveTo(3, 3); ctx.lineTo(19, 7); ctx.moveTo(3, 11); ctx.lineTo(19, 7); ctx.stroke()
+          ctx.beginPath(); ctx.arc(20, 7, 2, 0, Math.PI * 2); ctx.fill()
+        }
+      } else if (id === 'goodhart') {
+        if (stateKey === 'aligned') {
+          ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(12, 7, 5, 0, Math.PI * 2); ctx.stroke()
+          ctx.beginPath(); ctx.arc(12, 7, 2, 0, Math.PI * 2); ctx.fill()
+        } else {
+          ctx.globalAlpha = 0.4; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(15.5, 7, 4.5, 0, Math.PI * 2); ctx.stroke()
+          ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(7, 7, 2.3, 0, Math.PI * 2); ctx.fill()
+        }
+      } else if (id === 'control-dichotomy') {
+        ctx.setLineDash([2, 2]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(12, 2); ctx.lineTo(12, 12); ctx.stroke()
+        ctx.setLineDash([]); ctx.beginPath(); ctx.arc(6, 7, 2.8, 0, Math.PI * 2); ctx.fill()
+        ctx.beginPath(); ctx.arc(18, 7, 2.8, 0, Math.PI * 2); ctx.stroke()
+      } else if (id === 'pre-mortem') {
+        ctx.beginPath(); ctx.moveTo(2, 7); ctx.lineTo(9, 7); ctx.moveTo(15, 7); ctx.lineTo(22, 7); ctx.moveTo(10.5, 4.5); ctx.lineTo(13.5, 9.5); ctx.moveTo(13.5, 4.5); ctx.lineTo(10.5, 9.5); ctx.stroke()
+      } else if (id === 'second-order') {
+        ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(3, 4.5); ctx.lineTo(19, 4.5); ctx.lineTo(16, 2); ctx.stroke()
+        ctx.setLineDash([2, 1.5]); ctx.beginPath(); ctx.moveTo(19, 9.5); ctx.lineTo(5, 9.5); ctx.lineTo(8, 12); ctx.stroke()
+      } else if (id === 'bayesian-updating') {
+        ctx.globalAlpha = 0.35; ctx.lineWidth = 1.4
+        ctx.beginPath(); ctx.moveTo(2, 11); ctx.quadraticCurveTo(8, 1, 14, 11); ctx.stroke()
+        ctx.globalAlpha = 1; ctx.lineWidth = 1.7
+        ctx.beginPath(); ctx.moveTo(8, 11); ctx.quadraticCurveTo(15, 1, 22, 11); ctx.stroke()
+      } else if (id === 'path-dependence') {
+        ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(3, 7); ctx.lineTo(11, 7); ctx.lineTo(19, 3); ctx.moveTo(11, 7); ctx.lineTo(19, 11); ctx.stroke()
+        ctx.beginPath(); ctx.arc(19, stateKey === 'flexible' ? 3 : 11, 2, 0, Math.PI * 2); ctx.fill()
+      } else if (id === 'learning-curve') {
+        ctx.lineWidth = 1.6; ctx.beginPath()
+        if (stateKey === 'flat') {
+          ctx.moveTo(3, 7); ctx.lineTo(21, 7)
+        } else {
+          ctx.moveTo(3, 3); ctx.quadraticCurveTo(9, 11, 21, 11)
+        }
+        ctx.stroke()
+      } else if (id === 'naval-leverage') {
+        ctx.lineWidth = 1.6; ctx.beginPath()
+        if (stateKey === 'linear') {
+          ctx.moveTo(3, 11); ctx.lineTo(21, 3)
+        } else {
+          ctx.moveTo(3, 11); ctx.lineTo(10, 11); ctx.moveTo(10, 11); ctx.lineTo(21, 2); ctx.moveTo(10, 11); ctx.lineTo(21, 7); ctx.moveTo(10, 11); ctx.lineTo(21, 12)
+        }
+        ctx.stroke()
+      } else if (id === 'base-rate') {
+        ctx.lineWidth = 1.5; ctx.beginPath()
+        ctx.moveTo(4, 11); ctx.lineTo(4, 7); ctx.moveTo(9, 11); ctx.lineTo(9, 4); ctx.moveTo(14, 11); ctx.lineTo(14, 8)
+        ctx.stroke()
+        ctx.beginPath(); ctx.arc(20, 3.5, 2, 0, Math.PI * 2); ctx.fill()
+      } else if (id === 'outcome-bias') {
+        ctx.lineWidth = 1.5; ctx.beginPath()
+        ctx.moveTo(3, 7); ctx.lineTo(10, 7); ctx.moveTo(14, 4); ctx.lineTo(21, 4); ctx.moveTo(14, 10); ctx.lineTo(21, 10)
+        ctx.stroke()
+        ctx.beginPath(); ctx.arc(12, 7, 1.8, 0, Math.PI * 2); ctx.fill()
+      } else if (id === 'map-territory') {
+        ctx.lineWidth = 1.4; ctx.strokeRect(3, 3, 8, 8)
+        ctx.setLineDash([2, 1.5]); ctx.beginPath(); ctx.moveTo(14, 10); ctx.lineTo(17, 4); ctx.lineTo(21, 9); ctx.stroke()
+      } else if (id === 'speech-act') {
+        ctx.lineWidth = 1.5; ctx.beginPath()
+        ctx.moveTo(3, 3.5); ctx.lineTo(14, 3.5); ctx.lineTo(14, 9.5); ctx.lineTo(8, 9.5); ctx.lineTo(5, 12); ctx.lineTo(5, 9.5); ctx.lineTo(3, 9.5); ctx.closePath()
+        ctx.stroke()
+        ctx.beginPath(); ctx.moveTo(17, 4); ctx.lineTo(21, 7); ctx.lineTo(17, 10); ctx.stroke()
+      } else {
+        ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(4, 11); ctx.lineTo(20, 11); ctx.moveTo(12, 3); ctx.lineTo(12, 11); ctx.moveTo(6, 6); ctx.lineTo(12, 4); ctx.lineTo(18, 8); ctx.stroke()
+      }
+      ctx.restore()
+    }
+
     // https://xusulabs.com/cognitive-bill (ISO/IEC 18004 QR Version 3-M, 29x29, Mask 2)
     const QR_BILL_URL_ROWS = [
       0x1fcb3f7f, 0x10480941, 0x175e525d, 0x175b085d, 0x1750e75d, 0x105fe941, 0x1fd5557f,
@@ -1198,7 +1892,9 @@ window.__ModuleLoader__.load({
       }
     }
 
-    const exportPng = async (bill, themeOverride, lang = 'zh') => {
+    const exportPng = async (bill, themeOverride, lang = 'zh', exportOpts = {}) => {
+      const evidenceMode = exportOpts.evidence === 'full' ? 'full' : 'thumb'
+      const showFooter = exportOpts.showFooter !== false
       const isDark = themeOverride
         ? themeOverride === 'dark'
         : (() => { try { return localStorage.getItem(THEME_KEY) !== 'light' } catch { return true } })()
@@ -1219,11 +1915,13 @@ window.__ModuleLoader__.load({
       const sv = stakeVisualOf(s)
       const ev = bill.evaluation && bill.evaluation.evalStatus === 'valid' ? bill.evaluation : null
       const legacy = !ev && bill.anchor ? bill.anchor : null
+      const hasAnyAi = Boolean(ev || legacy || bill.reconcile || (bill.audit && Array.isArray(bill.audit.checks) && bill.audit.checks.length))
+      const showAi = (exportOpts.showAi !== false) && hasAnyAi
       const files = (bill.settle && bill.settle.files) || []
       const links = (bill.settle && bill.settle.links) || []
       const imgs = await Promise.all(files.map(f => loadImage(fileUrl(bill.id, f))))
 
-      const F = (size, weight) => `${weight || 400} ${size}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif`
+      const F = (size, weight) => `${weight || 400} ${size}px "PingFang SC","Noto Sans SC","Source Han Sans SC","Hiragino Sans GB","Microsoft YaHei","HarmonyOS Sans SC",sans-serif`
       const MO = (size, weight) => `${weight || 400} ${size}px "SF Mono",Menlo,Monaco,Consolas,monospace`
       const fragRaw = ev ? ev.fragility : (legacy ? (ANCHOR[legacy.anchorType] || '—') : '')
       const fragText = fragLabel(lang, fragRaw)
@@ -1231,7 +1929,7 @@ window.__ModuleLoader__.load({
       const domText = domainLabel(lang, domRaw)
       const C = isDark ? {
         outer: '#141413',
-        paper: '#22211E', stub: '#2A2824', line: '#2E2C28',
+        paper: '#22211E', stub: '#2A2824', line: '#32302B', lineStub: '#36332E',
         ink: '#F2F0EA', mid: '#A8A29E', dim: '#78716C',
         footMuted: '#857F78', footSub: '#68635D',
         mutedTrack: 'rgba(242,240,234,0.14)',
@@ -1239,12 +1937,12 @@ window.__ModuleLoader__.load({
         cardShadow: 'rgba(0,0,0,0.42)',
         stampFill: '#F2F0EA', stampInk: '#141413',
         red: '#E0827A', green: '#7FAE8B', amber: '#E0A76A',
-        banner: fragRaw === '脆弱' ? '#2E2120' : fragRaw === '反脆弱' ? '#1F2922' : '#282723',
+        greenBg: 'rgba(127,174,139,0.16)', redBg: 'rgba(224,130,122,0.16)', skipBg: '#2A2824',
         fragColor: fragRaw === '脆弱' ? '#E0827A' : fragRaw === '反脆弱' ? '#7FAE8B' : '#F2F0EA',
         tailColor: domRaw === '右肥尾' ? '#7FAE8B' : (domRaw === '左肥尾' || domRaw === '双侧肥尾') ? '#E0827A' : '#A8A29E',
       } : {
         outer: '#EFECE6',
-        paper: '#FDFBF7', stub: '#F5F2EA', line: '#E7E5E0',
+        paper: '#FDFBF7', stub: '#F5F2EA', line: '#E7E5E0', lineStub: '#E3DFD6',
         ink: '#1C1B19', mid: '#78716C', dim: '#A8A29E',
         footMuted: '#8B847C', footSub: '#9E978F',
         mutedTrack: 'rgba(28,27,25,0.12)',
@@ -1252,7 +1950,7 @@ window.__ModuleLoader__.load({
         cardShadow: 'rgba(28,27,25,0.065)',
         stampFill: '#1C1B19', stampInk: '#FFFFFF',
         red: '#C0524A', green: '#4A7C59', amber: '#B45309',
-        banner: fragRaw === '脆弱' ? '#FBF0EF' : fragRaw === '反脆弱' ? '#EEF5F0' : '#F2F1EC',
+        greenBg: '#EBF3ED', redBg: '#F9EAE9', skipBg: '#F2F2EF',
         fragColor: fragRaw === '脆弱' ? '#C0524A' : fragRaw === '反脆弱' ? '#4A7C59' : '#1C1B19',
         tailColor: domRaw === '右肥尾' ? '#4A7C59' : (domRaw === '左肥尾' || domRaw === '双侧肥尾') ? '#C0524A' : '#78716C',
       }
@@ -1260,32 +1958,34 @@ window.__ModuleLoader__.load({
       const canvas = document.createElement('canvas')
       const ctx = canvas.getContext('2d')
       let y = 0
-      let bannerEndY = 0
+      let stubStartY = 0
       let cardEndY = 0
       let drawing = false
 
-      // 4 级字阶（20 / 15 / 13 / 11）+ 3 档净空（8 / 16 / 28），全 top 基线精确净空
-      const T1 = F(20, 700)
-      const T2 = F(15, 500)
+      // 3 档字阶（14 用户正文 / 13 辅助正文 / 11 元信息）+ 无衬线舒展字距
+      const T2 = F(14, 400)
       const T3 = F(13, 400)
-      const T3B = F(13, 500)
+      const T3B = F(13, 400)
+      const T3W = F(13, 500)
       const T4 = F(11, 400)
       const T4B = F(11, 500)
       const T4M = MO(11, 400)
       const S_TIGHT = 8
       const S_MID = 16
-      const S_WIDE = 28
 
-      const text = (str, x, yy, font, color, align) => {
+      const setLS = (ls) => { try { ctx.letterSpacing = ls || '0px' } catch {} }
+      const text = (str, x, yy, font, color, align, ls) => {
         ctx.font = font
+        setLS(ls || '0.2px')
         if (!drawing) return
         ctx.textBaseline = 'top'
         ctx.fillStyle = color
         ctx.textAlign = align || 'left'
         ctx.fillText(str, x, yy)
       }
-      const para = (str, font, color, lh, maxW, startX, maxLines) => {
+      const para = (str, font, color, lh, maxW, startX, maxLines, ls) => {
         ctx.font = font
+        setLS(ls || '0.25px')
         const limitW = maxW || CW
         const lines = clampWrappedLines(ctx, wrapText(ctx, str, limitW), maxLines, limitW)
         lines.forEach((line, idx) => {
@@ -1298,12 +1998,12 @@ window.__ModuleLoader__.load({
           y += idx < lines.length - 1 ? lh : Math.round(lh * 0.72)
         })
       }
-      const softRule = () => {
+      const ruleLine = (clr, gapAfter) => {
         if (drawing) {
-          ctx.strokeStyle = C.line; ctx.lineWidth = 1
-          ctx.beginPath(); ctx.moveTo(CX, y); ctx.lineTo(CR, y); ctx.stroke()
+          ctx.strokeStyle = clr || C.line; ctx.lineWidth = 1
+          ctx.beginPath(); ctx.moveTo(CX, y + 0.5); ctx.lineTo(CR, y + 0.5); ctx.stroke()
         }
-        y += S_MID
+        y += gapAfter != null ? gapAfter : S_MID
       }
 
       const layout = () => {
@@ -1323,210 +2023,472 @@ window.__ModuleLoader__.load({
           roundRect(ctx, CARD_X, OUTER_TOP, CARD_W, cardEndY - OUTER_TOP, CARD_R)
           ctx.clip()
 
-          if (bannerEndY > OUTER_TOP) {
-            ctx.fillStyle = C.banner
-            ctx.fillRect(CARD_X, OUTER_TOP, CARD_W, bannerEndY - OUTER_TOP)
+          if (stubStartY > OUTER_TOP && cardEndY > stubStartY) {
+            ctx.fillStyle = C.stub
+            ctx.fillRect(CARD_X, stubStartY, CARD_W, cardEndY - stubStartY)
             ctx.strokeStyle = C.line; ctx.lineWidth = 1
-            ctx.beginPath(); ctx.moveTo(CARD_X, bannerEndY); ctx.lineTo(CARD_X + CARD_W, bannerEndY); ctx.stroke()
+            ctx.beginPath(); ctx.moveTo(CARD_X, stubStartY + 0.5); ctx.lineTo(CARD_X + CARD_W, stubStartY + 0.5); ctx.stroke()
           }
         }
 
-        // 区块一：AI 评估横幅
+        // =====================================================================
+        // 上半纯白：100% 属于用户的记录（抬头 → 预判 → 投入 → 实际发生与实证）
+        // =====================================================================
         y += 22
-        text(tr(lang, 'aiEval'), CX, y, T4, C.dim)
-        y += 14 + S_TIGHT
-        if (ev || legacy) {
-          ctx.font = T1
-          const fragW = ctx.measureText(fragText).width
-          text(fragText, CX, y, T1, C.fragColor)
-          if (drawing && ev) drawCanvasFragility(ctx, fragRaw, CX + fragW + 10, y + 4, C.fragColor)
-          const badgeX = CX + fragW + (ev ? 42 : 12)
-          if (bill.status === 'settled') {
-            const vTxt = tr(lang, bill.verdict === 'win' ? 'win' : 'lose')
-            text(vTxt, badgeX, y + 5, T4B, bill.verdict === 'win' ? C.green : C.red)
-          } else if (bill.status === 'skipped') {
-            text(tr(lang, 'skipped'), badgeX, y + 5, T4B, C.mid)
-          }
-          y += 24
-        } else {
-          text(tr(lang, 'noEval'), CX, y, T3, C.mid)
-          y += 18
-        }
-
-        if (ev) {
-          y += S_MID - 2
-          if (ev.advice) para(ev.advice, T3, C.ink, 21, CW, CX, 2)
-          if (ev.domainReason) { y += S_TIGHT + 2; para(ev.domainReason, T4, C.mid, 17) }
-          y += S_MID
-          const q = quadMetaOf(ev)
+        const hasVerdict = bill.status === 'settled' || bill.status === 'skipped'
+        if (hasVerdict) {
+          const vTxt = bill.status === 'settled' ? tr(lang, bill.verdict === 'win' ? 'win' : 'lose') : tr(lang, 'skipped')
+          const vBg = bill.status === 'settled' ? (bill.verdict === 'win' ? C.greenBg : C.redBg) : C.skipBg
+          const vFg = bill.status === 'settled' ? (bill.verdict === 'win' ? C.green : C.red) : C.mid
+          ctx.font = T4B
+          const vw = ctx.measureText(vTxt).width
+          const pillW = vw + 18
+          const pillH = 20
           if (drawing) {
-            const cMap = { cc: C.ink, cu: C.green, uc: C.amber, uu: C.red }
-            ;[['cc', 0, 0], ['cu', 9, 0], ['uc', 0, 9], ['uu', 9, 9]].forEach(([k, dx, dy]) => {
-              ctx.fillStyle = q.key === k ? cMap[k] : C.mutedTrack
-              roundRect(ctx, CX + dx, y + dy, 7.5, 7.5, 2); ctx.fill()
-            })
+            ctx.fillStyle = vBg
+            roundRect(ctx, CX, y, pillW, pillH, 10)
+            ctx.fill()
+            text(vTxt, CX + 9, y + 4.5, T4B, vFg)
           }
-          const dimStr = `${ev.inputControllable ? tr(lang, 'inCtrl') : tr(lang, 'inUnctrl')} · ${ev.resultPredictable ? tr(lang, 'resPred') : tr(lang, 'resUnpred')}`
-          text(dimStr, CX + 23, y + 2, T4B, ev.inputControllable ? C.mid : C.red)
-          if (domRaw) {
-            ctx.font = T4B
-            const dW = ctx.measureText(domText).width
-            text(domText, CR, y + 2, T4B, C.tailColor, 'right')
-            if (drawing) drawCanvasTail(ctx, domRaw, CR - dW - 32, y + 1.5, C.tailColor)
-          }
-          y += 17 + 20
-        } else if (legacy) {
-          y += S_MID - 2
-          if (legacy.quote) para('「' + legacy.quote + '」', T3B, C.ink, 21)
-          if (legacy.why) { y += S_TIGHT; para(legacy.why, T4, C.mid, 17) }
-          y += 20
-        } else {
-          y += 20
-        }
-        bannerEndY = y
-
-        if (drawing) {
-          ctx.save()
-          ctx.translate(CR - 32, OUTER_TOP + 34)
-          ctx.rotate(-6 * Math.PI / 180)
-          ctx.textBaseline = 'middle'
-          if (bill.status === 'open') {
-            ctx.strokeStyle = C.red; ctx.lineWidth = 1.3
-            roundRect(ctx, -30, -10.5, 60, 21, 4); ctx.stroke()
-            ctx.fillStyle = C.red; ctx.font = F(10, 600); ctx.textAlign = 'center'
-            ctx.fillText(tr(lang, 'stampOpen'), 0, 0.5)
-          } else {
+          if (drawing) {
+            ctx.save()
+            ctx.translate(CR - 28, y + 10)
+            ctx.rotate(-4 * Math.PI / 180)
+            ctx.textBaseline = 'middle'
             ctx.fillStyle = C.stampFill
-            roundRect(ctx, -30, -10.5, 60, 21, 4); ctx.fill()
+            roundRect(ctx, -28, -10, 56, 20, 4); ctx.fill()
             ctx.fillStyle = C.stampInk; ctx.font = F(10, 600); ctx.textAlign = 'center'
             ctx.fillText(tr(lang, 'stampEnd'), 0, 0.5)
+            ctx.restore()
           }
-          ctx.restore()
+          y += pillH + 14
+          text(tr(lang, 'pred'), CX, y, T4, C.dim)
+          y += 14 + 10
+        } else {
+          text(tr(lang, 'pred'), CX, y + 3, T4, C.dim)
+          if (drawing) {
+            ctx.save()
+            ctx.translate(CR - 28, y + 10)
+            ctx.rotate(-4 * Math.PI / 180)
+            ctx.textBaseline = 'middle'
+            ctx.strokeStyle = C.red; ctx.lineWidth = 1.3
+            roundRect(ctx, -28, -10, 56, 20, 4); ctx.stroke()
+            ctx.fillStyle = C.red; ctx.font = F(10, 600); ctx.textAlign = 'center'
+            ctx.fillText(tr(lang, 'stampOpen'), 0, 0.5)
+            ctx.restore()
+          }
+          y += 20 + 10
         }
 
-        // 区块二：预判（主角 T2）
-        y += S_WIDE
-        text(tr(lang, 'pred'), CX, y, T4, C.dim)
-        y += 14 + S_TIGHT
-        para(bill.claim || '', T2, C.ink, 25)
+        // 预判（用户正文 T2：14px / 400 / 行高 26 / 舒展字距）
+        para(bill.claim || '', T2, C.ink, 26, CW, CX, 0, '0.35px')
 
-        // 区块三：投入（三格统一 T3B 无衬线 13px/500 + 左对齐双行）
-        y += S_WIDE
-        text(tr(lang, 'stake'), CX, y, T4, C.dim)
-        y += 14 + S_TIGHT + 2
-        const colW = (CW - 10) / 2
-        const cellInnerW = colW - 28
-        ctx.font = T3B
-        const moneyLines = wrapText(ctx, moneyText(s, lang), cellInnerW)
-        const timeLines = wrapText(ctx, timeText(s, lang), cellInnerW)
-        const maxStakeLines = Math.max(moneyLines.length, timeLines.length)
-        const cardH = Math.max(60, 38 + maxStakeLines * 18)
-        if (drawing) {
-          ctx.fillStyle = C.stub
-          roundRect(ctx, CX, y, colW, cardH, 10); ctx.fill()
-          roundRect(ctx, CX + colW + 10, y, colW, cardH, 10); ctx.fill()
-        }
-        text(tr(lang, 'money'), CX + 14, y + 12, T4, C.dim)
-        if (drawing) drawCanvasBars(ctx, CX + colW - 58, y + 16, sv.money.level, sv.money.tone, C)
+        // 投入：58% / 42% 双线网格（上行金钱|时间，下行其他）
+        y += 24
+        const halfW = Math.round(CW * 0.58)
+        const rightWCol = CW - halfW
+        const midX = CX + halfW
+        ctx.font = T4
+        const moneyLblW = ctx.measureText(tr(lang, 'money')).width
+        const timeLblW = ctx.measureText(tr(lang, 'time')).width
+        const otherLblW = ctx.measureText(tr(lang, 'otherShort')).width
+        const mFont = sv.money.valCls === 'warn' ? T3W : T3
         const mColor = sv.money.valCls === 'warn' ? C.amber : sv.money.valCls === 'muted' ? C.mid : C.ink
-        moneyLines.forEach((ln, idx) => text(ln, CX + 14, y + 32 + idx * 18, T3B, mColor))
-
-        const col2X = CX + colW + 10
-        text(tr(lang, 'time'), col2X + 14, y + 12, T4, C.dim)
-        if (drawing) drawCanvasBars(ctx, col2X + colW - 58, y + 16, sv.time.level, sv.time.tone, C)
+        const tFont = sv.time.valCls === 'warn' ? T3W : T3
         const tColor = sv.time.valCls === 'warn' ? C.amber : C.ink
-        timeLines.forEach((ln, idx) => text(ln, col2X + 14, y + 32 + idx * 18, T3B, tColor))
-        y += cardH + 10
-
-        const oTxt = otherText(s, lang)
+        const oFont = sv.otherState === 'uncertain' ? T3W : T3
         const oColor = sv.otherState === 'uncertain' ? C.amber : sv.otherState === 'none' ? C.mid : C.ink
-        const oDotColor = sv.otherState === 'uncertain' ? C.amber : sv.otherState === 'none' ? C.green : C.ink
-        ctx.font = T3B
-        const oLines = wrapText(ctx, oTxt, CW - 40)
-        const otherH = Math.max(58, 38 + oLines.length * 18)
-        if (drawing) {
-          ctx.fillStyle = C.stub
-          roundRect(ctx, CX, y, CW, otherH, 10); ctx.fill()
-        }
-        text(tr(lang, 'otherShort'), CX + 14, y + 12, T4, C.dim)
-        if (drawing) {
-          ctx.fillStyle = oDotColor
-          ctx.beginPath(); ctx.arc(CX + 17, y + 39, 2.8, 0, Math.PI * 2); ctx.fill()
-        }
-        oLines.forEach((ln, idx) => text(ln, CX + 25, y + 32 + idx * 18, T3B, oColor))
-        y += otherH
 
-        // 区块四：事后区
-        const rc = bill.reconcile || null
-        const hasAuditChecks = !!(bill.audit && Array.isArray(bill.audit.checks) && bill.audit.checks.length)
-        if (bill.settle || rc || hasAuditChecks || (bill.status === 'skipped' && bill.skipAudit && (bill.skipAudit.reasons || []).length)) {
-          y += 24
-          softRule()
-          if (bill.settle) {
-            text(tr(lang, 'actual'), CX, y, T4, C.dim)
-            y += 14 + S_TIGHT
-            para(bill.settle.text || '', T3, C.ink, 21)
-            if (links.length) {
-              y += S_TIGHT
-              text(tr(lang, 'linksLbl'), CX, y, T4, C.dim)
-              y += 14 + 4
-              links.forEach(l => para(l, T4M, C.mid, 16, CW, CX))
-            }
-            if (imgs.some(img => img && img.width && img.height)) y += S_TIGHT
-            imgs.forEach(img => {
-              if (img && img.width && img.height) {
-                const ratio = Math.min(CW / img.width, 360 / img.height)
+        ctx.font = mFont
+        setLS('0.2px')
+        const moneyLines = wrapText(ctx, moneyText(s, lang), Math.max(48, halfW - 14 - moneyLblW - 8))
+        ctx.font = tFont
+        setLS('0.2px')
+        const timeLines = wrapText(ctx, timeText(s, lang), Math.max(48, rightWCol - 14 - timeLblW - 8))
+        const row1Lh = 18
+        const row1Lines = Math.max(moneyLines.length, timeLines.length)
+        const row1BlockH = (row1Lines - 1) * row1Lh + 13
+        const row1H = Math.max(42, row1BlockH + 26)
+        const row1ValY = y + (row1H - row1BlockH) / 2 + 0.5
+        const row1LblY = row1Lines === 1 ? (y + (row1H - 11) / 2 + 0.5) : (row1ValY + 1.5)
+
+        if (drawing) {
+          ctx.strokeStyle = C.line; ctx.lineWidth = 1
+          ctx.beginPath()
+          ctx.moveTo(CX, y + 0.5); ctx.lineTo(CR, y + 0.5)
+          ctx.moveTo(midX + 0.5, y); ctx.lineTo(midX + 0.5, y + row1H)
+          ctx.stroke()
+        }
+        text(tr(lang, 'money'), CX, row1LblY, T4, C.dim)
+        moneyLines.forEach((ln, idx) => text(ln, midX - 12, row1ValY + idx * row1Lh, mFont, mColor, 'right', '0.2px'))
+        text(tr(lang, 'time'), midX + 12, row1LblY, T4, C.dim)
+        timeLines.forEach((ln, idx) => text(ln, CR, row1ValY + idx * row1Lh, tFont, tColor, 'right', '0.2px'))
+        y += row1H
+
+        ctx.font = oFont
+        setLS('0.2px')
+        const oLines = wrapText(ctx, otherText(s, lang), Math.max(80, CW - otherLblW - 16))
+        const row2Lh = 18
+        const row2BlockH = (oLines.length - 1) * row2Lh + 13
+        const row2H = Math.max(42, row2BlockH + 26)
+        const row2ValY = y + (row2H - row2BlockH) / 2 + 0.5
+        const row2LblY = oLines.length === 1 ? (y + (row2H - 11) / 2 + 0.5) : (row2ValY + 1.5)
+        if (drawing) {
+          ctx.strokeStyle = C.line; ctx.lineWidth = 1
+          ctx.beginPath(); ctx.moveTo(CX, y + 0.5); ctx.lineTo(CR, y + 0.5); ctx.stroke()
+        }
+        text(tr(lang, 'otherShort'), CX, row2LblY, T4, C.dim)
+        oLines.forEach((ln, idx) => text(ln, CR, row2ValY + idx * row2Lh, oFont, oColor, 'right', '0.2px'))
+        y += row2H
+
+        // 结账单：实际发生与实证留在上半纯白用户区（与预判完全同字阶 T2）
+        if (bill.settle) {
+          ruleLine(C.line, 18)
+          text(tr(lang, 'actual'), CX, y, T4, C.dim)
+          y += 14 + 10
+          para(bill.settle.text || '', T2, C.ink, 26, CW, CX, 0, '0.35px')
+          if (links.length) {
+            y += S_TIGHT
+            text(tr(lang, 'linksLbl'), CX, y, T4, C.dim)
+            y += 14 + 4
+            links.slice(0, MAX_LINKS).forEach(l => para(l, T4M, C.mid, 16, CW, CX, 2, '0px'))
+          }
+          const validImgs = imgs.filter(img => img && img.width && img.height)
+          if (validImgs.length) {
+            y += 12
+            if (evidenceMode === 'thumb') {
+              const cols = 3
+              const gap = 8
+              const tw = Math.floor((CW - gap * (cols - 1)) / cols)
+              const th = Math.round(tw * 0.75)
+              validImgs.forEach((img, idx) => {
+                const col = idx % cols
+                const row = Math.floor(idx / cols)
+                const tx = CX + col * (tw + gap)
+                const ty = y + row * (th + gap)
+                if (drawing) {
+                  ctx.save()
+                  roundRect(ctx, tx, ty, tw, th, 8)
+                  ctx.clip()
+                  // 居中 cover 裁切，与界面缩略图一致
+                  const scale = Math.max(tw / img.width, th / img.height)
+                  const dw = img.width * scale
+                  const dh = img.height * scale
+                  ctx.drawImage(img, tx + (tw - dw) / 2, ty + (th - dh) / 2, dw, dh)
+                  ctx.restore()
+                  ctx.strokeStyle = C.line; ctx.lineWidth = 1
+                  roundRect(ctx, tx + 0.5, ty + 0.5, tw - 1, th - 1, 7.5)
+                  ctx.stroke()
+                }
+              })
+              const rows = Math.ceil(validImgs.length / cols)
+              y += rows * th + (rows - 1) * gap
+            } else {
+              validImgs.forEach(img => {
+                const ratio = Math.min(CW / img.width, 280 / img.height)
                 const iw = Math.round(img.width * ratio)
                 const ih = Math.round(img.height * ratio)
                 const ix = CX + Math.round((CW - iw) / 2)
-                if (drawing) ctx.drawImage(img, ix, y, iw, ih)
+                if (drawing) {
+                  ctx.save()
+                  roundRect(ctx, ix, y, iw, ih, 8)
+                  ctx.clip()
+                  ctx.drawImage(img, ix, y, iw, ih)
+                  ctx.restore()
+                }
                 y += ih + 10
-              }
-            })
-            const bad = imgs.filter(x => !x).length
-            if (bad) { text(en ? `▣ ${bad} image(s) attached` : `▣ 图片实证 · ${bad} 张`, CX, y + 4, T4, C.mid); y += 20 }
-          }
-          if (rc) {
-            y += S_MID
-            text(tr(lang, 'reconcile'), CX, y, T4, C.dim)
-            y += 14 + S_TIGHT
-            const recStartY = y + 2
-            if (rc.prediction) para(rc.prediction, T3, C.ink, 21, CW - 12, CX + 12)
-            if (rc.structure) { y += S_TIGHT; para(rc.structure, T3, C.mid, 21, CW - 12, CX + 12) }
-            if (drawing) {
-              ctx.fillStyle = bill.verdict === 'win' ? C.green : C.mid
-              ctx.fillRect(CX, recStartY, 2, Math.max(14, y - recStartY - 2))
+              })
             }
-          } else if (hasAuditChecks) {
-            y += S_MID
+          }
+          const bad = imgs.filter(x => !x).length
+          if (bad) { text(en ? `▣ ${bad} image(s) attached` : `▣ 图片实证 · ${bad} 张`, CX, y + 6, T4, C.mid); y += 22 }
+          if (showAi) y += 18
+        }
+
+        // =====================================================================
+        // 下半浅灰：唯一 AI 洞察区（结账后覆盖挂账洞察，可由设置页控制隐藏）
+        // =====================================================================
+        if (showAi) {
+          stubStartY = y
+          y += 20
+          const rc = bill.reconcile || null
+          const hasAuditChecks = !!(bill.audit && Array.isArray(bill.audit.checks) && bill.audit.checks.length)
+          const useSettledAi = Boolean(bill.settle && (rc || hasAuditChecks))
+
+          const drawCanvasBadgeRow = (coordObj, modelsList, allowLegacyFallback = false) => {
+            const hasCoord = coordObj && typeof coordObj.inputControllable === 'boolean'
+            const dynModels = Array.isArray(modelsList) && modelsList.length > 0 ? modelsList.slice(0, 2) : null
+            if (!hasCoord && !dynModels && !(allowLegacyFallback && ev)) return
+            y += 14
+            if (drawing) {
+              ctx.save()
+              ctx.strokeStyle = C.lineStub
+              ctx.lineWidth = 1
+              ctx.setLineDash([3, 3])
+              ctx.beginPath(); ctx.moveTo(CX, y); ctx.lineTo(CR, y); ctx.stroke()
+              ctx.restore()
+            }
+            y += 13
+
+            const q = hasCoord ? quadMetaOf(coordObj) : null
+            const p1 = hasCoord ? (coordObj.inputControllable ? tr(lang, 'inCtrlShort') : tr(lang, 'inUnctrlShort')) : ''
+            const pSep = ' · '
+            const p2 = hasCoord ? (coordObj.resultPredictable ? tr(lang, 'resPredShort') : tr(lang, 'resUnpredShort')) : ''
+            const p1Col = hasCoord ? (coordObj.inputControllable ? C.mid : C.red) : C.mid
+            const p2Col = hasCoord ? (coordObj.resultPredictable ? C.mid : (coordObj.inputControllable ? C.green : C.dim)) : C.mid
+            ctx.font = T4B
+            setLS('0.2px')
+            const w1 = hasCoord ? ctx.measureText(p1).width : 0
+            const wSep = hasCoord ? ctx.measureText(pSep).width : 0
+            const w2 = hasCoord ? ctx.measureText(p2).width : 0
+            const leftW = hasCoord ? (18 + w1 + wSep + w2) : 0
+            const toneColorOf = tone => tone === 'green' ? C.green : tone === 'red' ? C.red : tone === 'amber' ? C.amber : tone === 'mid' ? C.mid : C.ink
+
+            let rightW = 0
+            const dynItems = dynModels ? dynModels.map(m => {
+              const lbl = modelStateLabel(m, lang)
+              const tw = ctx.measureText(lbl).width
+              return { ...m, lbl, tw, col: toneColorOf(m.tone) }
+            }) : null
+
+            if (dynItems) {
+              rightW = dynItems.reduce((acc, it, idx) => acc + (idx ? 10 : 0) + 20 + 5 + it.tw, 0)
+            } else if (allowLegacyFallback && ev) {
+              const fragW = ctx.measureText(fragText).width
+              const tailW = domRaw ? ctx.measureText(domText).width : 0
+              rightW = (20 + 5 + fragW) + (domRaw ? (10 + 22 + 5 + tailW) : 0)
+            }
+
+            const totalW = leftW + rightW + 8
+            const rowScale = totalW > CW ? Math.max(0.76, CW / totalW) : 1
+
+            if (drawing) {
+              ctx.save()
+              if (rowScale < 1) {
+                ctx.translate(CX, y + 6)
+                ctx.scale(rowScale, rowScale)
+                ctx.translate(-CX, -(y + 6))
+              }
+              const rowRight = rowScale < 1 ? (CX + CW / rowScale) : CR
+              if (hasCoord && q) {
+                const cMap = { cc: C.ink, cu: C.green, uc: C.amber, uu: C.red }
+                ;[['cc', 0, 0], ['cu', 6.75, 0], ['uc', 0, 6.75], ['uu', 6.75, 6.75]].forEach(([k, dx, dy]) => {
+                  ctx.fillStyle = q.key === k ? cMap[k] : C.mutedTrack
+                  roundRect(ctx, CX + dx, y + dy, 5.25, 5.25, 1.5); ctx.fill()
+                })
+                text(p1, CX + 18, y + 0.5, T4B, p1Col, 'left', '0.2px')
+                text(pSep, CX + 18 + w1, y + 0.5, T4B, C.dim, 'left', '0.2px')
+                text(p2, CX + 18 + w1 + wSep, y + 0.5, T4B, p2Col, 'left', '0.2px')
+              }
+
+              let rx = rowRight
+              if (dynItems) {
+                for (let i = dynItems.length - 1; i >= 0; i--) {
+                  const it = dynItems[i]
+                  text(it.lbl, rx, y + 0.5, T4B, it.col, 'right', '0.2px')
+                  rx -= it.tw + 5 + 20
+                  drawCanvasModelGlyph(ctx, it.id, it.state, rx, y + 0.5, it.col)
+                  rx -= 10
+                }
+              } else if (allowLegacyFallback && ev) {
+                const fragW = ctx.measureText(fragText).width
+                const tailW = domRaw ? ctx.measureText(domText).width : 0
+                if (domRaw) {
+                  text(domText, rx, y + 0.5, T4B, C.tailColor, 'right', '0.2px')
+                  rx -= tailW + 5 + 22
+                  ctx.save()
+                  ctx.translate(rx, y + 1)
+                  ctx.scale(0.79, 0.8)
+                  drawCanvasTail(ctx, domRaw, 0, 0, C.tailColor)
+                  ctx.restore()
+                  rx -= 10
+                }
+                text(fragText, rx, y + 0.5, T4B, C.fragColor, 'right', '0.2px')
+                rx -= fragW + 5 + 19
+                ctx.save()
+                ctx.translate(rx, y + 0.5)
+                ctx.scale(0.84, 0.84)
+                drawCanvasFragility(ctx, fragRaw, 0, 0, C.fragColor)
+                ctx.restore()
+              }
+              ctx.restore()
+            }
+            y += 15
+          }
+
+          if (useSettledAi && rc) {
+            text(tr(lang, 'reconcile'), CX, y, T4, C.dim)
+            y += 14 + 10
+
+            // 1. 覆写文本反馈
+            const rcText = rc.summary || [rc.prediction, rc.structure].filter(Boolean).join('\n')
+            if (rcText) para(rcText, T3, C.ink, 23, CW, CX, 0, '0.25px')
+
+            // 2. 单色动态沙漏 + 储蓄罐消耗行
+            const sp = calcCompactSpend(bill, lang)
+            y += 10
+            if (drawing) {
+              const drawHourglass = (gx, gy, ratio) => {
+                const r = Math.max(0, Math.min(1, Number(ratio) || 0))
+                ctx.save()
+                ctx.translate(gx, gy)
+                ctx.scale(14 / 16, 14 / 16)
+                ctx.fillStyle = C.ink
+                ctx.strokeStyle = C.ink
+                ctx.lineWidth = 1.25
+                ctx.lineCap = 'round'
+                ctx.lineJoin = 'round'
+                const topH = (1 - r) * 4.6
+                if (topH > 0.2) {
+                  ctx.save()
+                  ctx.beginPath(); ctx.moveTo(4.2, 2.5); ctx.lineTo(11.8, 2.5); ctx.lineTo(8.6, 7.4); ctx.lineTo(7.4, 7.4); ctx.closePath(); ctx.clip()
+                  ctx.globalAlpha = 0.4; ctx.fillRect(3, 7.4 - topH, 10, topH + 0.3)
+                  ctx.restore()
+                }
+                const botH = r * 4.8
+                if (botH > 0.2) {
+                  ctx.save()
+                  ctx.beginPath(); ctx.moveTo(7.4, 8.6); ctx.lineTo(8.6, 8.6); ctx.lineTo(11.8, 13.5); ctx.lineTo(4.2, 13.5); ctx.closePath(); ctx.clip()
+                  ctx.fillRect(3, 13.5 - botH, 10, botH + 0.3)
+                  ctx.restore()
+                }
+                ctx.beginPath()
+                ctx.moveTo(3, 2); ctx.lineTo(13, 2)
+                ctx.moveTo(3, 14); ctx.lineTo(13, 14)
+                ctx.moveTo(4, 2); ctx.lineTo(4, 3.2); ctx.bezierCurveTo(4, 5.2, 6.8, 6.8, 7.5, 8); ctx.bezierCurveTo(6.8, 9.2, 4, 10.8, 4, 12.8); ctx.lineTo(4, 14)
+                ctx.moveTo(12, 2); ctx.lineTo(12, 3.2); ctx.bezierCurveTo(12, 5.2, 9.2, 6.8, 8.5, 8); ctx.bezierCurveTo(9.2, 9.2, 12, 10.8, 12, 12.8); ctx.lineTo(12, 14)
+                ctx.stroke()
+                ctx.restore()
+              }
+              const drawPiggy = (gx, gy, ratio) => {
+                const r = Math.max(0, Number(ratio) || 0)
+                const full = r > 1
+                const bodyPath = () => {
+                  ctx.beginPath()
+                  ctx.moveTo(14.5, 7.2)
+                  ctx.bezierCurveTo(14.5, 4.8, 12.2, 3.2, 9.1, 3.2)
+                  ctx.bezierCurveTo(6, 3.2, 3.7, 4.8, 3.7, 7.2)
+                  ctx.bezierCurveTo(3.7, 8.4, 4.2, 9.5, 5, 10.3)
+                  ctx.lineTo(5, 12.5); ctx.lineTo(6.8, 12.5); ctx.lineTo(6.8, 11.3)
+                  ctx.bezierCurveTo(7.5, 11.5, 8.3, 11.6, 9.1, 11.6)
+                  ctx.bezierCurveTo(9.9, 11.6, 10.7, 11.5, 11.4, 11.3)
+                  ctx.lineTo(11.4, 12.5); ctx.lineTo(13.2, 12.5); ctx.lineTo(13.2, 10.3)
+                  ctx.bezierCurveTo(14, 9.5, 14.5, 8.4, 14.5, 7.2)
+                  ctx.closePath()
+                }
+                ctx.save()
+                ctx.translate(gx, gy)
+                ctx.scale(15 / 18, 14 / 16)
+                ctx.fillStyle = C.ink
+                ctx.strokeStyle = C.ink
+                ctx.lineWidth = 1.15
+                ctx.lineCap = 'round'
+                ctx.lineJoin = 'round'
+                if (full) {
+                  bodyPath(); ctx.save(); ctx.globalAlpha = 0.88; ctx.fill(); ctx.restore(); ctx.stroke()
+                } else {
+                  if (r > 0) {
+                    const waveY = 12.4 - Math.min(1, r) * 8.4
+                    ctx.save()
+                    bodyPath(); ctx.clip()
+                    ctx.globalAlpha = 0.72
+                    ctx.beginPath()
+                    ctx.moveTo(2, waveY)
+                    ctx.quadraticCurveTo(5.5, waveY - 1.3, 9, waveY)
+                    ctx.quadraticCurveTo(12.5, waveY + 1.3, 16, waveY)
+                    ctx.lineTo(16, 14); ctx.lineTo(2, 14); ctx.closePath(); ctx.fill()
+                    ctx.restore()
+                  }
+                  bodyPath(); ctx.stroke()
+                }
+                ctx.beginPath()
+                ctx.moveTo(14.5, 6.8); ctx.lineTo(16.2, 6.8); ctx.lineTo(16.2, 8.8); ctx.lineTo(14.5, 8.8)
+                ctx.moveTo(11.6, 3.4); ctx.lineTo(12.6, 1.8); ctx.lineTo(13.5, 3.8)
+                ctx.stroke()
+                ctx.beginPath()
+                ctx.strokeStyle = full ? C.stub : C.ink
+                ctx.lineWidth = full ? 1.3 : 1.1
+                ctx.moveTo(7.4, 5.2); ctx.lineTo(10.4, 5.2)
+                ctx.stroke()
+                ctx.restore()
+              }
+              let sx = CX
+              drawHourglass(sx, y, sp.timeRatio)
+              sx += 19
+              text(sp.timeLabel, sx, y + 1, T4B, C.ink, 'left', '0.1px')
+              ctx.font = T4B
+              sx += ctx.measureText(sp.timeLabel).width + 12
+              ctx.fillStyle = C.lineStub
+              ctx.fillRect(sx, y + 2, 1, 10)
+              sx += 13
+              drawPiggy(sx, y, sp.moneyRatio)
+              sx += 20
+              text(sp.moneyLabel, sx, y + 1, T4B, C.ink, 'left', '0.1px')
+            }
+            y += 16
+
+            // 3. 调试期小注
+            y += 7
+            para(tr(lang, 'aiDebugNote'), T4, C.dim, 16, CW, CX, 0, '0.1px')
+
+            // 4. 复盘/继承巨人经验标识
+            const rcCoord = typeof rc.inputControllable === 'boolean'
+              ? { inputControllable: rc.inputControllable, resultPredictable: rc.resultPredictable === true }
+              : (ev && ev.evalStatus === 'valid' ? ev : null)
+            const rcModels = Array.isArray(rc.models) && rc.models.length > 0
+              ? rc.models
+              : (ev && Array.isArray(ev.models) ? ev.models : null)
+            drawCanvasBadgeRow(rcCoord, rcModels, false)
+          } else if (useSettledAi && hasAuditChecks) {
             text(tr(lang, 'auditLbl'), CX, y, T4, C.dim)
             y += 14 + S_TIGHT
             bill.audit.checks.forEach(c => {
               const mark = c.hit === 'hit' ? '✓ ' : c.hit === 'miss' ? '✗ ' : '? '
               para(`${c.point}：${mark}${c.found || ''}`, T4, c.hit === 'miss' ? C.amber : C.mid, 18)
             })
+          } else {
+            text(tr(lang, 'aiEval'), CX, y, T4, C.dim)
+            y += 14 + 10
+            if (ev) {
+              if (ev.advice) para(ev.advice, T3, C.ink, 23, CW, CX, 0, '0.25px')
+              if (ev.domainReason) { y += 10; para(ev.domainReason, T3, C.mid, 23, CW, CX, 0, '0.25px') }
+              y += 7
+              para(tr(lang, 'aiDebugNote'), T4, C.dim, 16, CW, CX, 0, '0.1px')
+              drawCanvasBadgeRow(ev, ev.models, true)
+            } else if (legacy) {
+              if (legacy.quote) para('「' + legacy.quote + '」', T3B, C.ink, 23, CW, CX, 0, '0.25px')
+              if (legacy.why) { y += 8; para(legacy.why, T3, C.mid, 23, CW, CX, 0, '0.25px') }
+              y += 7
+              para(tr(lang, 'aiDebugNote'), T4, C.dim, 16, CW, CX, 0, '0.1px')
+              y += 10
+              text(fragText, CX, y, T4B, C.fragColor)
+              y += 14
+            } else {
+              text(tr(lang, 'noEval'), CX, y, T4, C.mid)
+              y += 14
+            }
           }
-          if (bill.status === 'skipped' && bill.skipAudit && (bill.skipAudit.reasons || []).length) {
-            if (bill.settle) y += S_MID
-            text(tr(lang, 'skipAudit'), CX, y, T4, C.dim)
-            y += 14 + S_TIGHT
-            bill.skipAudit.reasons.forEach(r => { para('· ' + r.text, T3, C.mid, 21); y += 2 })
-          }
+        } else {
+          stubStartY = 0
         }
 
-        // 卡片内部底栏（单行统一弱色元信息）
+        // 卡片内部底栏（左起止时间，右编号；隐藏 AI 时自然收在白纸底边）
         const todayDue = bill.status === 'open' && isDueToday(bill.dueAt)
         const dueStr = !bill.dueAt
-          ? `${tr(lang, 'due')} ${tr(lang, 'unlocked')}`
+          ? (en ? `${tr(lang, 'due')} ${tr(lang, 'unlocked')}` : `${tr(lang, 'unlocked')}${tr(lang, 'due')}`)
           : todayDue
             ? tr(lang, 'dueToday')
-            : `${tr(lang, 'due')} ${mmdd(bill.dueAt)}`
+            : (en ? `${tr(lang, 'due')} ${mmdd(bill.dueAt)}` : `${mmdd(bill.dueAt)} ${tr(lang, 'due')}`)
         const dueClr = (!bill.dueAt || todayDue) ? C.amber : C.mid
-        y += 24
-        softRule()
-        text(`#BG-${noStr(bill.no)} · ${stamped(bill.createdAt || Date.now())}`, CX, y, T4M, C.mid)
-        text(dueStr, CR, y, T4M, dueClr, 'right')
-        y += 14 + 20
+        if (showAi || bill.settle) {
+          y += 18
+          ruleLine(showAi ? C.lineStub : C.line, 13)
+        } else {
+          ruleLine(C.line, 13)
+        }
+        text(dueStr, CX, y, T4M, dueClr, 'left', '0px')
+        text(`#BG-${codeOf(bill)}`, CR, y, T4M, C.mid, 'right', '0px')
+        y += 14 + 18
         cardEndY = y
 
         if (drawing) {
@@ -1537,14 +2499,20 @@ window.__ModuleLoader__.load({
           ctx.stroke()
         }
 
-        // 卡片外底栏（光学内收 6pt 贴合 16pt 圆角重心，低调融底）
-        y += S_MID + 2
-        const qrSize = 46
-        const optInset = 6
-        text(tr(lang, 'app'), CARD_X + optInset, y + 8, F(12, 500), C.footMuted)
-        text('xusulabs.com/cognitive-bill', CARD_X + optInset, y + 26, MO(10, 400), C.footSub)
-        if (drawing) drawCanvasQr(ctx, CARD_X + CARD_W - qrSize - optInset, y, qrSize, C.footMuted)
-        y += qrSize + OUTER_BOT
+        // 卡片外底栏（可由设置页控制隐藏；支持追加用户署名；光学内收 6pt 贴合 16pt 圆角重心）
+        if (showFooter) {
+          y += S_MID + 2
+          const qrSize = 46
+          const optInset = 6
+          const author = String(exportOpts.author || '').trim().slice(0, 12)
+          const brandLine = author ? `${tr(lang, 'app')} · ${author}` : tr(lang, 'app')
+          text(brandLine, CARD_X + optInset, y + 8, F(12, 500), C.footMuted)
+          text('xusulabs.com/cognitive-bill', CARD_X + optInset, y + 26, MO(10, 400), C.footSub, 'left', '0px')
+          if (drawing) drawCanvasQr(ctx, CARD_X + CARD_W - qrSize - optInset, y, qrSize, C.footMuted)
+          y += qrSize + OUTER_BOT
+        } else {
+          y += OUTER_BOT
+        }
       }
 
       layout()
@@ -1557,11 +2525,11 @@ window.__ModuleLoader__.load({
       drawing = true
       layout()
 
-      const link = document.createElement('a')
-      link.download = `${en ? 'CognitiveBill' : '认知账单'}_${noStr(bill.no)}.png`
-      link.href = canvas.toDataURL('image/png')
-      link.click()
+      return canvas.toDataURL('image/png')
     }
+
+    const pngFileName = (bill, lang = 'zh') =>
+      `${lang === 'en' ? 'CognitiveBill' : '认知账单'}_${codeOf(bill)}.png`
 
     /* =========================================================================
        7. 视图一：开一张（580px 单栏居中 + 丝滑滑块 + 投入设定）
@@ -1591,7 +2559,7 @@ window.__ModuleLoader__.load({
         }))
     }
 
-    function NewBill({ initial, lang = 'zh', onCancel, onCreate }) {
+    function NewBill({ initial, lang = 'zh', aiEnabled = true, onCancel, onCreate }) {
       const d0 = initial || {}
       const s0 = d0.stake || {}
       const [claim, setClaim] = useState(d0.claim || '')
@@ -1676,10 +2644,12 @@ window.__ModuleLoader__.load({
               h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } },
                 h('input', {
                   className: 'cb-in sm cb-mono', value: cashAmount, placeholder: tr(lang, 'amtPh'),
+                  maxLength: MAX_AMOUNT_LEN,
                   onChange: e => {
                     const cleaned = e.target.value.replace(/[^\d.]/g, '')
                     const firstDot = cleaned.indexOf('.')
-                    setCashAmount(firstDot === -1 ? cleaned : cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/\./g, ''))
+                    const normalized = firstDot === -1 ? cleaned : cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/\./g, '')
+                    setCashAmount(normalized.slice(0, MAX_AMOUNT_LEN))
                   },
                 }),
                 tr(lang, 'amtUnit') ? h('span', null, tr(lang, 'amtUnit')) : null))) : null,
@@ -1719,10 +2689,14 @@ window.__ModuleLoader__.load({
             ])),
           otherMode === 'locked' ? h('div', { className: 'cb-other-direct' },
             h('input', {
-              className: 'cb-in', value: other,
+              className: 'cb-in', value: other, maxLength: MAX_OTHER,
               placeholder: tr(lang, 'otherPh'),
-              onChange: e => setOther(e.target.value),
-            })) : null,
+              onChange: e => setOther(e.target.value.slice(0, MAX_OTHER)),
+            }),
+            other.length >= 45 ? h('div', {
+              className: 'cb-mono ' + (other.length >= MAX_OTHER ? 'cb-count-max' : 'cb-count-warn'),
+              style: { fontSize: '11px', textAlign: 'right', marginTop: '4px' },
+            }, `${other.length} / ${MAX_OTHER}`) : null) : null,
 
           h('div', { className: 'cb-status ' + (judge.ok ? 'ok' : 'warn') },
             h('span', { className: 'd' }),
@@ -1730,7 +2704,7 @@ window.__ModuleLoader__.load({
 
           h('button', {
             type: 'button', className: 'cb-btn cb-btn-main cb-btn-block', disabled: !canSubmit, onClick: submit,
-          }, tr(lang, 'submitEval'))))
+          }, aiEnabled ? tr(lang, 'submitEval') : tr(lang, 'submitDirect'))))
     }
 
     /* =========================================================================
@@ -1804,29 +2778,75 @@ window.__ModuleLoader__.load({
     /* =========================================================================
        9. 视图三：挂账单 / 结账单详情页（440px 居中舞台 + 顶部返回与删单确认）
        ========================================================================= */
-    function BillScreen({ bill, theme = 'dark', lang = 'zh', backLabel, onBack, onOpenSettle, onDelete, onRetry }) {
+    function BillScreen({ bill, theme = 'dark', lang = 'zh', aiEnabled = true, exportOpts, backLabel, onBack, onOpenSettle, onDelete, onRetry, onReInsight, onOpenModel }) {
       const [zoomSrc, setZoomSrc] = useState(null)
       const [confirmDel, setConfirmDel] = useState(false)
+      const [confirmRe, setConfirmRe] = useState(false)
+      const [pngPreview, setPngPreview] = useState(null)
+      const [exporting, setExporting] = useState(false)
+
+      const isSettled = bill.status === 'settled' && Boolean(bill.settle)
+      const hasExistingAi = isSettled
+        ? Boolean(bill.reconcile)
+        : Boolean((bill.evaluation && bill.evaluation.evalStatus === 'valid') || bill.anchor)
+      const aiRunning = Boolean(bill.anchorPending || bill.auditPending)
+
+      const openReModal = () => {
+        setConfirmRe(true)
+      }
+
+      const doExport = async () => {
+        if (exporting) return
+        setExporting(true)
+        try {
+          const dataUrl = await exportPng(bill, theme, lang, exportOpts)
+          if (dataUrl) {
+            const mode = await savePngOutput(dataUrl, pngFileName(bill, lang))
+            if (mode === 'preview') setPngPreview(dataUrl)
+          }
+        } catch {}
+        setExporting(false)
+      }
 
       return h('div', { className: 'cb-stage' },
         h('div', { className: 'cb-subbar' },
           h('button', { type: 'button', className: 'cb-back', onClick: onBack }, backLabel || tr(lang, 'backBills')),
           h('div', { className: 'cb-subbar-r' },
-            h('span', { className: 'cb-mono', style: { fontSize: '11.5px', color: 'var(--dim)' } }, '#BG-' + noStr(bill.no)),
+            h('span', { className: 'cb-mono', style: { fontSize: '11.5px', color: 'var(--dim)' } }, '#BG-' + codeOf(bill)),
+            (aiEnabled && onReInsight) ? h('button', {
+              type: 'button', className: 'cb-act-link', disabled: aiRunning, onClick: openReModal,
+            }, aiRunning ? tr(lang, 'reInsightRunning') : tr(lang, hasExistingAi ? 'reInsight' : 'addInsight')) : null,
             onDelete ? h('button', {
               type: 'button', className: 'cb-del-link', onClick: () => setConfirmDel(true),
             }, tr(lang, 'delBtn')) : null)),
-        h(Paper, { bill, lang, onRetry, onZoomImg: setZoomSrc }),
+        h(Paper, { bill, lang, onRetry, onZoomImg: setZoomSrc, onOpenModel }),
         h('div', { className: 'cb-exp' },
           bill.status === 'open'
             ? h('button', { type: 'button', className: 'cb-btn cb-btn-main', onClick: onOpenSettle }, tr(lang, 'toSettle'))
             : null,
-          h('button', { type: 'button', className: 'cb-btn', onClick: () => { exportPng(bill, theme, lang).catch(() => {}) } }, tr(lang, 'saveImg'))),
+          h('button', { type: 'button', className: 'cb-btn', disabled: exporting, onClick: doExport }, exporting ? tr(lang, 'savingImg') : tr(lang, 'saveImg'))),
         zoomSrc ? h('div', { className: 'cb-lightbox', onClick: () => setZoomSrc(null) },
           h('img', { src: zoomSrc, alt: tr(lang, 'evidenceAlt') })) : null,
+        pngPreview ? h('div', { className: 'cb-png-overlay' },
+          h('div', { className: 'cb-png-hint' }, tr(lang, 'iosSaveHint')),
+          h('img', { src: pngPreview, alt: tr(lang, 'saveImg') }),
+          h('button', { type: 'button', className: 'cb-png-close', onClick: () => setPngPreview(null) }, tr(lang, 'close'))) : null,
+        confirmRe ? h('div', { className: 'cb-modal-mask', onClick: () => setConfirmRe(false) },
+          h('div', { className: 'cb-modal', onClick: e => e.stopPropagation() },
+            h('div', { className: 'cb-modal-t' }, `${tr(lang, hasExistingAi ? 'reInsightTitle' : 'addInsightTitle')} · #BG-${codeOf(bill)}`),
+            h('div', { className: 'cb-modal-d' }, tr(lang, hasExistingAi ? 'reInsightDesc' : 'addInsightDesc')),
+            h('div', { className: 'cb-modal-act' },
+              h('button', { type: 'button', className: 'cb-btn', onClick: () => setConfirmRe(false) }, tr(lang, 'cancel')),
+              h('button', {
+                type: 'button', className: 'cb-btn cb-btn-main',
+                onClick: () => {
+                  setConfirmRe(false)
+                  onReInsight(isSettled ? { anchor: false, audit: true } : { anchor: true, audit: false })
+                },
+              }, tr(lang, 'confirmReInsight'))))) : null,
         confirmDel ? h('div', { className: 'cb-modal-mask', onClick: () => setConfirmDel(false) },
           h('div', { className: 'cb-modal', onClick: e => e.stopPropagation() },
-            h('div', { className: 'cb-modal-t' }, `${tr(lang, 'delTitle')} · #BG-${noStr(bill.no)}`),
+            h('div', { className: 'cb-modal-t' }, `${tr(lang, 'delTitle')} · #BG-${codeOf(bill)}`),
             h('div', { className: 'cb-modal-d' }, tr(lang, 'delDesc')),
             h('div', { className: 'cb-modal-act' },
               h('button', { type: 'button', className: 'cb-btn', onClick: () => setConfirmDel(false) }, tr(lang, 'cancel')),
@@ -1853,11 +2873,24 @@ window.__ModuleLoader__.load({
         const list = Array.from(fileList || []).filter(Boolean)
         if (!list.length) return
         setUploadErr('')
+        const remain = Math.max(0, MAX_FILES - files.length)
+        if (remain <= 0) {
+          setUploadErr(tr(lang, 'errImgMax'))
+          return
+        }
+        const batch = list.slice(0, remain)
+        let lastErr = list.length > remain ? tr(lang, 'errImgMax') : ''
         setUploading(true)
-        let lastErr = ''
-        for (const file of list) {
-          if (!file.type || !file.type.startsWith('image/')) {
+        for (const raw of batch) {
+          if (!looksLikeImage(raw)) {
             lastErr = tr(lang, 'errImgOnly')
+            continue
+          }
+          let file = raw
+          try {
+            file = await prepareImageFile(raw)
+          } catch {
+            lastErr = tr(lang, 'errImgType')
             continue
           }
           if (file.size > 8 * 1024 * 1024) {
@@ -1897,16 +2930,17 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const canSubmit = text.trim().length > 0 && verdict !== null && !uploading
+      const canSubmit = text.trim().length > 0 && text.length <= MAX_ACTUAL && verdict !== null && !uploading
+      const actualCountCls = text.length >= MAX_ACTUAL ? 'cb-count-max' : text.length >= 420 ? 'cb-count-warn' : ''
       const s = bill.stake || {}
       const dom = bill.evaluation && bill.evaluation.domain
 
       const submit = () => {
         if (!canSubmit) return
         onDone({
-          text: text.trim(),
-          links: link.split(/[\s,，]+/).map(x => x.trim()).filter(Boolean),
-          files,
+          text: text.trim().slice(0, MAX_ACTUAL),
+          links: link.split(/[\s,，]+/).map(x => x.trim()).filter(Boolean).slice(0, MAX_LINKS),
+          files: files.slice(0, MAX_FILES),
           verdict,
           at: Date.now(),
         })
@@ -1915,7 +2949,7 @@ window.__ModuleLoader__.load({
       return h('div', null,
         h('div', { className: 'cb-subbar' },
           h('button', { type: 'button', className: 'cb-back', onClick: onBack }, tr(lang, 'backBill')),
-          h('span', { className: 'cb-mono', style: { fontSize: '12px', color: 'var(--mid)' } }, `${tr(lang, 'settleTitle')} · #BG-${noStr(bill.no)}`)),
+          h('span', { className: 'cb-mono', style: { fontSize: '12px', color: 'var(--mid)' } }, `${tr(lang, 'settleTitle')} · #BG-${codeOf(bill)}`)),
 
         // 原账单速览
         h('div', { className: 'cb-orig' },
@@ -1931,27 +2965,31 @@ window.__ModuleLoader__.load({
         // 3 块极简输入
         h('div', { className: 'cb-card' },
           h('div', { className: 'cb-field' },
-            h('div', { className: 'lbl' }, tr(lang, 'actual')),
+            h('div', { className: 'cb-lbl' },
+              h('span', { className: 'lbl', style: { marginBottom: 0 } }, tr(lang, 'actual')),
+              h('span', { className: 'cb-hint cb-mono ' + actualCountCls }, `${text.length} / ${MAX_ACTUAL}`)),
             h('textarea', {
-              className: 'cb-ta', rows: 4, value: text,
+              className: 'cb-ta', rows: 4, value: text, maxLength: MAX_ACTUAL,
               placeholder: tr(lang, 'actualPh'),
-              onChange: e => setText(e.target.value),
+              onChange: e => setText(e.target.value.slice(0, MAX_ACTUAL)),
             })),
 
           h('div', { className: 'cb-field' },
-            h('div', { className: 'lbl' }, tr(lang, 'evidenceOpt')),
+            h('div', { className: 'cb-lbl' },
+              h('span', { className: 'lbl', style: { marginBottom: 0 } }, tr(lang, 'evidenceOpt')),
+              h('span', { className: 'cb-hint cb-mono' }, `${files.length} / ${MAX_FILES}`)),
             h('input', {
               className: 'cb-in', style: { marginBottom: '10px' }, value: link,
               placeholder: tr(lang, 'linksLbl'),
               onChange: e => setLink(e.target.value),
             }),
-            h('div', {
+            files.length < MAX_FILES ? h('div', {
               className: 'cb-upload' + (drag ? ' drag' : ''),
               onClick: () => onPickFiles && onPickFiles(uploadFiles),
               onDragOver: e => { e.preventDefault(); setDrag(true) },
               onDragLeave: () => setDrag(false),
               onDrop: handleDrop,
-            }, uploading ? tr(lang, 'uploading') : tr(lang, 'uploadHint')),
+            }, uploading ? tr(lang, 'uploading') : tr(lang, 'uploadHint')) : null,
             uploadErr ? h('div', { className: 'cb-upload-err' }, uploadErr) : null,
             files.length ? h('div', { className: 'cb-evgrid' },
               files.map((f, idx) => {
@@ -1993,17 +3031,39 @@ window.__ModuleLoader__.load({
       return da !== db ? db - da : byCreatedDesc(a, b)
     }
 
+    /** 列表页只放确定性事实：超支比例、实证数量 */
+    const listFactsOf = bill => {
+      const s = bill.stake || {}
+      const rm = (bill.reconcile && bill.reconcile.metrics) || {}
+      const num = v => {
+        const m = String(v || '').replace(/,/g, '').match(/-?\d+(?:\.\d+)?/)
+        return m ? Number(m[0]) : 0
+      }
+      let over = 0
+      const delta = String(rm.moneyDelta || '')
+      if (delta) {
+        const n = num(delta)
+        if (n > 0) over = Math.round(n)
+      } else {
+        const est = num(s.cashAmount)
+        const act = num(rm.moneyActual)
+        if (est > 0 && act > est) over = Math.round(((act - est) / est) * 100)
+      }
+      const st = bill.settle || {}
+      const evCnt = ((st.files || []).length) + ((st.links || []).length)
+      return { over: over > 0 ? over : 0, evCnt }
+    }
+
     function BillRow({ bill, density, lang, onOpen }) {
       const ev = bill.evaluation || {}
-      const frag = ev.fragility || (bill.anchor ? ANCHOR[bill.anchor.anchorType] : null)
-      const fragCls = frag === '脆弱' ? 'fragile' : frag === '反脆弱' ? 'antifragile' : 'robust'
       const minimal = density === 'minimal'
+      const facts = listFactsOf(bill)
       const todayDue = bill.status === 'open' && isDueToday(bill.dueAt)
       const dueStr = !bill.dueAt
-        ? `${tr(lang, 'due')} ${tr(lang, 'unlocked')}`
+        ? (lang === 'en' ? `${tr(lang, 'due')} ${tr(lang, 'unlocked')}` : `${tr(lang, 'unlocked')}${tr(lang, 'due')}`)
         : todayDue
           ? tr(lang, 'dueToday')
-          : `${tr(lang, 'due')} ${mmdd(bill.dueAt)}`
+          : (lang === 'en' ? `${tr(lang, 'due')} ${mmdd(bill.dueAt)}` : `${mmdd(bill.dueAt)} ${tr(lang, 'due')}`)
 
       let statusNode
       if (bill.status === 'open') {
@@ -2015,13 +3075,23 @@ window.__ModuleLoader__.load({
       }
 
       return h('div', { className: 'cb-item' + (minimal ? ' min' : ''), onClick: () => onOpen(bill.id) },
-        h('span', { className: 'no cb-mono' }, '#' + noStr(bill.no)),
+        h('span', { className: 'no cb-mono' }, mmdd(bill.createdAt || Date.now())),
         h('div', { className: 'main' },
           h('div', { className: 'claim' }, bill.claim || ''),
           minimal ? null : h('div', { className: 'meta' },
             h('span', { className: 'cb-mono' + (todayDue ? ' cb-due-today' : '') }, dueStr),
-            frag ? h('span', { className: 'cb-pill ' + fragCls, style: { padding: '0 6px', fontSize: '10px' } }, fragLabel(lang, frag)) : null,
-            ev.domain ? h('span', { className: 'cb-pill domain', style: { padding: '0 6px', fontSize: '10px' } }, domainLabel(lang, ev.domain)) : null)),
+            facts.over ? h(React.Fragment, null,
+              h('span', { className: 'cb-fact-sep' }, '·'),
+              h('span', { className: 'cb-fact-tag over' },
+                h('svg', { width: 10, height: 10, viewBox: '0 0 12 12', fill: 'none', 'aria-hidden': 'true' },
+                  h('path', { d: 'M2.5 8.5L9.5 2.5M9.5 2.5H4.5M9.5 2.5V7.5', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' })),
+                `${tr(lang, 'overBadge')} ${facts.over}%`)) : null,
+            facts.evCnt ? h(React.Fragment, null,
+              h('span', { className: 'cb-fact-sep' }, '·'),
+              h('span', { className: 'cb-fact-tag proof' },
+                h('svg', { width: 10, height: 10, viewBox: '0 0 12 12', fill: 'none', 'aria-hidden': 'true' },
+                  h('path', { d: 'M9.5 5.6L5.3 9.8a2.2 2.2 0 01-3.1-3.1l4.4-4.4a1.4 1.4 0 012 2L4.3 8.6a.7.7 0 01-1-1l3.6-3.6', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' })),
+                `${tr(lang, 'evidenceBadge')} ${facts.evCnt}`)) : null)),
         statusNode)
     }
 
@@ -2096,6 +3166,7 @@ window.__ModuleLoader__.load({
       const [statusMsg, setStatusMsg] = useState(null) // { kind: 'ok'|'bad'|'info', text }
       const [testing, setTesting] = useState(false)
       const [saving, setSaving] = useState(false)
+      const [visionOk, setVisionOk] = useState(false)
 
       useEffect(() => {
         let alive = true
@@ -2103,6 +3174,7 @@ window.__ModuleLoader__.load({
           if (!alive) return
           setLoading(false)
           if (!r || !r.ok) { setApiErr(true); return }
+          setVisionOk(Boolean(r.visionSupported))
           const s = r.settings || {}
           const ps = Array.isArray(r.providers) ? r.providers : []
           setProviders(ps)
@@ -2209,6 +3281,32 @@ window.__ModuleLoader__.load({
           h('hr', { className: 'cb-hr' }),
 
           h('div', { className: 'cb-sec-h' }, tr(lang, 'aiModel')),
+          h('div', { className: 'cb-fieldrow', style: { marginBottom: prefs.aiEnabled !== false ? '12px' : '0' } },
+            h('span', { className: 'name' }, tr(lang, 'aiSwitch')),
+            h('button', {
+              type: 'button',
+              role: 'switch',
+              'aria-checked': prefs.aiEnabled !== false ? 'true' : 'false',
+              'aria-label': tr(lang, 'aiSwitch'),
+              className: 'cb-sw' + (prefs.aiEnabled !== false ? ' on' : ''),
+              onClick: () => onUpdatePrefs({ aiEnabled: prefs.aiEnabled === false }),
+            }, h('span', { className: 'cb-sw-knob' }))),
+
+          prefs.aiEnabled !== false ? h(React.Fragment, null,
+          h('div', { className: 'cb-fieldrow', style: { marginBottom: visionOk ? '14px' : '2px' } },
+            h('span', { className: 'name' }, tr(lang, 'evidenceLbl')),
+            h('button', {
+              type: 'button',
+              role: 'switch',
+              'aria-checked': prefs.evidenceImages === true && visionOk ? 'true' : 'false',
+              'aria-label': tr(lang, 'evidenceLbl'),
+              disabled: !visionOk,
+              className: 'cb-sw' + (prefs.evidenceImages === true && visionOk ? ' on' : '') + (visionOk ? '' : ' off-disabled'),
+              onClick: () => { if (visionOk) onUpdatePrefs({ evidenceImages: prefs.evidenceImages !== true }) },
+            }, h('span', { className: 'cb-sw-knob' }))),
+          h('div', { className: 'cb-field-hint' },
+            visionOk ? tr(lang, 'evidenceHint') : tr(lang, 'evidenceHintNoVision')),
+
           h('div', { className: 'cb-fieldrow', style: { marginBottom: '8px' } },
             h('span', { className: 'name' }, tr(lang, 'modelSource')),
             seg(modelMode, v => {
@@ -2276,7 +3374,8 @@ window.__ModuleLoader__.load({
                 h('div', { style: { display: 'flex', gap: '8px' } },
                   hasApiKey ? h('button', { type: 'button', className: 'cb-btn-xs', disabled: saving, onClick: () => saveModelCfg({ clearApiKey: true }) }, tr(lang, 'clearKey')) : null,
                   h('button', { type: 'button', className: 'cb-btn-xs', disabled: testing || !customBaseUrl.trim() || !customModel.trim(), onClick: testModelCfg }, testing ? tr(lang, 'testing') : tr(lang, 'testConn')),
-                  h('button', { type: 'button', className: 'cb-btn-xs pri', disabled: saving || !customBaseUrl.trim() || !customModel.trim(), onClick: () => saveModelCfg() }, saving ? tr(lang, 'saving') : tr(lang, 'save'))))),
+                  h('button', { type: 'button', className: 'cb-btn-xs pri', disabled: saving || !customBaseUrl.trim() || !customModel.trim(), onClick: () => saveModelCfg() }, saving ? tr(lang, 'saving') : tr(lang, 'save'))))))
+          : null,
 
           h('hr', { className: 'cb-hr' }),
 
@@ -2301,99 +3400,1147 @@ window.__ModuleLoader__.load({
               { v: 'created-asc', label: tr(lang, 'createdAsc') },
             ])),
 
+          h('hr', { className: 'cb-hr' }),
+
+          h('div', { className: 'cb-sec-h' }, tr(lang, 'exportSection')),
+          h('div', { className: 'cb-fieldrow' },
+            h('span', { className: 'name' }, tr(lang, 'expEvidence')),
+            seg(prefs.exportEvidence || 'thumb', v => onUpdatePrefs({ exportEvidence: v }), [
+              { v: 'thumb', label: tr(lang, 'expThumb') },
+              { v: 'full', label: tr(lang, 'expFull') },
+            ])),
+          h('div', { className: 'cb-fieldrow' },
+            h('span', { className: 'name' }, tr(lang, 'expAi')),
+            seg(prefs.exportAi !== false ? 'show' : 'hide', v => onUpdatePrefs({ exportAi: v === 'show' }), [
+              { v: 'show', label: tr(lang, 'optShow') },
+              { v: 'hide', label: tr(lang, 'optHide') },
+            ])),
+          h('div', { className: 'cb-fieldrow', style: { marginBottom: prefs.exportFooter !== false ? '8px' : '0' } },
+            h('span', { className: 'name' }, tr(lang, 'expFooter')),
+            seg(prefs.exportFooter !== false ? 'show' : 'hide', v => onUpdatePrefs({ exportFooter: v === 'show' }), [
+              { v: 'show', label: tr(lang, 'optShow') },
+              { v: 'hide', label: tr(lang, 'optHide') },
+            ])),
+          prefs.exportFooter !== false ? h('div', { className: 'cb-subbox' },
+            h('div', { className: 'cb-subfield' },
+              h('label', null, tr(lang, 'expAuthor')),
+              h('input', {
+                className: 'cb-subin', value: prefs.exportAuthor || '', maxLength: 12,
+                placeholder: tr(lang, 'expAuthorPh'),
+                onChange: e => onUpdatePrefs({ exportAuthor: e.target.value.slice(0, 12) }),
+              })),
+            h('div', { className: 'cb-subfield', style: { opacity: 0.52 } },
+              h('label', null, tr(lang, 'expCustomQr')),
+              h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flex: 1, minWidth: 0, cursor: 'not-allowed' } },
+                h('span', { className: 'cb-mono', style: { fontSize: '11.5px', color: 'var(--mid)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, 'xusulabs.com/cognitive-bill'),
+                h('span', { style: { fontSize: '10.5px', color: 'var(--dim)', background: 'var(--fill)', border: '1px solid var(--line)', borderRadius: '9999px', padding: '1px 7px', flex: 'none' } }, tr(lang, 'comingSoon'))))) : null,
+
           h('div', { className: 'cb-set-foot cb-mono' },
             h('span', null, dataDir ? `${tr(lang, 'dataDir')} ${dataDir}` : ''),
             h('span', null, 'v' + VERSION))))
     }
 
-    function Dashboard({ db, prefs, filterKey, onFilterChange, onOpen }) {
+    function SmoothDrawer({ open, children }) {
+      const [mounted, setMounted] = useState(open)
+      const [vis, setVis] = useState(open)
+      const cacheRef = useRef(children)
+      if (open) cacheRef.current = children
+      useEffect(() => {
+        if (open) {
+          setMounted(true)
+          const raf = requestAnimationFrame(() => setVis(true))
+          return () => cancelAnimationFrame(raf)
+        }
+        setVis(false)
+        const t = setTimeout(() => setMounted(false), 210)
+        return () => clearTimeout(t)
+      }, [open])
+      if (!mounted) return null
+      return h('div', { className: 'cb-rv-acc' + (vis ? ' open' : '') },
+        h('div', { className: 'cb-rv-acc-in' }, open ? children : cacheRef.current))
+    }
+
+    function Dashboard({ db, prefs, catalog, filterKey, onFilterChange, onOpen, onOpenModel }) {
       const lang = (prefs && prefs.lang) || 'zh'
       const en = lang === 'en'
-      const density = (prefs && prefs.density) || 'standard'
-      const bills = db.bills.filter(b => b.status !== 'void')
+      const [range, setRange] = useState('all')
+      const [quadPage, setQuadPage] = useState(1)
+      const [selModelId, setSelModelId] = useState(null)
+      const [modelPage, setModelPage] = useState(1)
+      const [showAllModels, setShowAllModels] = useState(false)
+      const PAGE_SIZE = 5
+
+      const now = Date.now()
+      const cutoff = range === '30' ? now - 30 * 86400000 : range === '90' ? now - 90 * 86400000 : 0
+      const bills = (db.bills || []).filter(b => b.status !== 'void' && (!cutoff || (b.createdAt || 0) >= cutoff))
       const total = bills.length
 
-      const fragOf = b => (b.evaluation && b.evaluation.fragility) || (b.anchor ? ANCHOR[b.anchor.anchorType] : null)
+      // 1. 纯代码计算的确定性硬事实
       const openCnt = bills.filter(b => b.status === 'open').length
-      const settledCnt = bills.filter(b => b.status === 'settled').length
+      const settledBills = bills.filter(b => b.status === 'settled')
+      const settledCnt = settledBills.length
       const skipCnt = bills.filter(b => b.status === 'skipped').length
-      const antiCnt = bills.filter(b => fragOf(b) === '反脆弱').length
-      const robCnt = bills.filter(b => fragOf(b) === '强韧').length
-      const fragCnt = bills.filter(b => fragOf(b) === '脆弱').length
+      const closedCnt = settledCnt + skipCnt
+      const fulfillRate = closedCnt ? Math.round((settledCnt / closedCnt) * 100) : null
+      const winCnt = settledBills.filter(b => b.verdict === 'win').length
+      const loseCnt = settledCnt - winCnt
+      const hitRate = settledCnt ? Math.round((winCnt / settledCnt) * 100) : null
+      const eviCnt = settledBills.filter(b => listFactsOf(b).evCnt > 0).length
+      const eviRate = settledCnt ? Math.round((eviCnt / settledCnt) * 100) : null
+      const overCnt = bills.filter(b => listFactsOf(b).over > 0).length
 
-      const groups = { cc: [], cu: [], uc: [], uu: [] }
+      const parsePosNum = v => {
+        const m = String(v || '').replace(/,/g, '').match(/\d+(?:\.\d+)?/)
+        return m ? Number(m[0]) : 0
+      }
+      const totalMoney = bills.reduce((sum, b) => {
+        if (b.status === 'skipped') return sum
+        const rm = (b.reconcile && b.reconcile.metrics) || {}
+        const act = b.status === 'settled' ? parsePosNum(rm.moneyActual) : 0
+        const est = parsePosNum(b.stake && b.stake.cashAmount)
+        return sum + (act > 0 ? act : est)
+      }, 0)
+      const fmtShortYen = n => {
+        if (!n) return '¥0'
+        if (n >= 1e6) return '¥' + (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M'
+        if (n >= 1e3) return '¥' + (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K'
+        return '¥' + Math.round(n)
+      }
+
+      // 2. 决策四象限归组
+      const groups = { cc: [], cu: [], uc: [], uu: [], none: [] }
       bills.forEach(b => {
+        const hasEval = Boolean((b.evaluation && typeof b.evaluation.inputControllable === 'boolean') || b.anchor || b.quadrant)
+        if (!hasEval) {
+          groups.none.push(b)
+          return
+        }
         const e = evalOf(b)
         const k = (e.controllable ? 'c' : 'u') + (e.predictable ? 'c' : 'u')
         groups[k].push(b)
       })
-      const pct = n => (total ? Math.round((n / total) * 100) : 0)
+      const assessedTotal = total - groups.none.length
+      const pct = n => (assessedTotal ? Math.round((n / assessedTotal) * 100) : 0)
 
-      const cells = [
-        ['cc', tr(lang, 'qCcTitle'), tr(lang, 'qCcSub'), ''],
-        ['cu', tr(lang, 'qCuTitle'), tr(lang, 'qCuSub'), 'green'],
-        ['uc', tr(lang, 'qUcTitle'), tr(lang, 'qUcSub'), 'amber'],
-        ['uu', tr(lang, 'qUuTitle'), tr(lang, 'qUuSub'), 'red'],
+      const quadMeta = [
+        { k: 'cc', name: tr(lang, 'qCcSub'), dir: [-1, -1], col: 'var(--mid)', bg: 'var(--fill)', tone: 'ink' },
+        { k: 'cu', name: tr(lang, 'qCuSub'), dir: [-1, 1], col: 'var(--green)', bg: 'var(--greenBg)', tone: 'green' },
+        { k: 'uc', name: tr(lang, 'qUcSub'), dir: [1, -1], col: 'var(--amberInk)', bg: 'var(--amberBg)', tone: 'amber' },
+        { k: 'uu', name: tr(lang, 'qUuSub'), dir: [1, 1], col: 'var(--red)', bg: 'var(--redBg)', tone: 'red' },
       ]
+      const activeQuad = filterKey && groups[filterKey] ? filterKey : null
+      const quadBills = activeQuad ? [...groups[activeQuad]].sort(byCreatedDesc) : []
+      const quadTotalPages = Math.max(1, Math.ceil(quadBills.length / PAGE_SIZE))
+      const safeQuadPage = Math.min(quadPage, quadTotalPages)
+      const quadSlice = quadBills.slice((safeQuadPage - 1) * PAGE_SIZE, safeQuadPage * PAGE_SIZE)
 
-      const uncontrolled = pct(groups.uc.length + groups.uu.length)
-      const safe = pct(groups.cc.length)
-      const explore = pct(groups.cu.length)
-      let insight
-      if (!total) {
-        insight = en ? '0 bills recorded.' : '共 0 笔账单。'
-      } else if (uncontrolled >= 40) {
-        insight = en
-          ? `${uncontrolled}% of bills have uncapped inputs — consider setting caps for high-cost actions.`
-          : `近期「投入不可控」占 ${uncontrolled}%，注意给高耗动作补齐投入上限。`
-      } else if (safe >= 75) {
-        insight = en
-          ? `${safe}% are in Steady execution — consider reserving 20%–30% for Low-Cost Trials.`
-          : `近期 ${safe}% 在「稳健执行」区，可留 20%–30% 投入做「小成本试错」。`
-      } else if (explore >= 20 && uncontrolled <= 35) {
-        insight = en
-          ? `Balanced structure: downside capped with ${explore}% in Low-Cost Trials.`
-          : `结构均衡：守住投入底线，并保留了 ${explore}% 的小成本试错。`
-      } else {
-        insight = en ? 'Balanced distribution.' : '分布均衡。'
+      const toggleQuad = k => {
+        setQuadPage(1)
+        onFilterChange(filterKey === k ? null : k)
       }
 
-      const filtered = filterKey ? [...groups[filterKey]].sort(byCreatedDesc) : null
-      const cntTxt = n => (en ? `${n}` : `${n} 笔`)
+      // 3. 巨人经验命中频次统计
+      const allModels = (catalog && Array.isArray(catalog.models) ? catalog.models : FALLBACK_MODELS.models) || []
+      const modelMap = new Map(allModels.map(m => [m.id, m]))
+      const hitStats = new Map()
+      bills.forEach(b => {
+        const rc = b.reconcile || {}
+        const ev = b.evaluation || {}
+        const raw = (Array.isArray(rc.models) && rc.models.length) ? rc.models
+          : (Array.isArray(ev.models) && ev.models.length ? ev.models : [])
+        const seen = new Set()
+        raw.forEach(item => {
+          if (!item || !item.id || seen.has(item.id) || !modelMap.has(item.id)) return
+          seen.add(item.id)
+          if (!hitStats.has(item.id)) hitStats.set(item.id, { id: item.id, bills: [], stateCounts: new Map(), tone: item.tone || 'mid' })
+          const rec = hitStats.get(item.id)
+          rec.bills.push(b)
+          const def = modelMap.get(item.id)
+          const stDef = def && Array.isArray(def.states) ? def.states.find(s => s.key === item.state) : null
+          const lbl = (stDef && ((lang === 'en' ? stDef.en && stDef.en.label : stDef.zh && stDef.zh.label) || ''))
+            || modelStateLabel(item, lang)
+          const stTone = (stDef && stDef.tone) || item.tone || (def && def.tone)
+          if (lbl) {
+            const prev = rec.stateCounts.get(lbl) || { n: 0, tone: stTone || 'mid' }
+            rec.stateCounts.set(lbl, { n: prev.n + 1, tone: stTone || prev.tone })
+          } else if (stTone) {
+            rec.tone = stTone
+          }
+        })
+      })
+      const modelRanking = [...hitStats.values()]
+        .map(r => {
+          const meta = modelMap.get(r.id)
+          const loc = meta && (meta[lang] || meta.zh)
+          let topLbl = ''
+          let topN = 0
+          let topTone = ''
+          r.stateCounts.forEach((v, l) => { if (v.n > topN) { topN = v.n; topLbl = l; topTone = v.tone } })
+          return {
+            id: r.id,
+            name: (loc && loc.name) || r.id,
+            topLbl,
+            tone: topTone || r.tone || (meta && meta.tone) || 'mid',
+            bills: r.bills.sort(byCreatedDesc),
+            count: r.bills.length,
+          }
+        })
+        .sort((a, b) => b.count - a.count)
+      const modelDenom = Math.max(1, assessedTotal)
+      const visibleModels = showAllModels ? modelRanking : modelRanking.slice(0, 6)
+      const activeModelObj = selModelId ? modelRanking.find(x => x.id === selModelId) || null : null
+      const modelTotalPages = activeModelObj ? Math.max(1, Math.ceil(activeModelObj.bills.length / PAGE_SIZE)) : 1
+      const safeModelPage = Math.min(modelPage, modelTotalPages)
+      const modelSlice = activeModelObj ? activeModelObj.bills.slice((safeModelPage - 1) * PAGE_SIZE, safeModelPage * PAGE_SIZE) : []
 
-      return h('div', { className: 'cb-card' },
-        h('div', { className: 'cb-summary' },
-          h('div', { className: 'cb-sum-grp' },
-            h('span', { className: 'cb-sum-item' }, tr(lang, 'open'), h('strong', { className: 'cb-mono' }, openCnt)),
-            h('span', { className: 'cb-sum-item' }, tr(lang, 'settledCnt'), h('strong', { className: 'cb-mono' }, settledCnt)),
-            h('span', { className: 'cb-sum-item' }, tr(lang, 'skipped'), h('strong', { className: 'cb-mono' }, skipCnt))),
-          h('div', { className: 'cb-sum-grp' },
-            h('span', { className: 'cb-sum-item' }, fragLabel(lang, '反脆弱'), h('strong', { className: 'cb-mono', style: { color: 'var(--green)' } }, antiCnt)),
-            h('span', { className: 'cb-sum-item' }, fragLabel(lang, '强韧'), h('strong', { className: 'cb-mono' }, robCnt)),
-            h('span', { className: 'cb-sum-item' }, fragLabel(lang, '脆弱'), h('strong', { className: 'cb-mono', style: { color: 'var(--red)' } }, fragCnt)))),
+      const cntTxt = n => (en ? String(n) : `${n} 笔`)
+      const chevR = h('svg', { width: 12, height: 12, viewBox: '0 0 16 16', fill: 'none', style: { color: 'var(--dim)', flex: 'none' } },
+        h('path', { d: 'M6 4L10 8L6 12', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' }))
+      const chevL = h('svg', { width: 12, height: 12, viewBox: '0 0 16 16', fill: 'none' },
+        h('path', { d: 'M10 4L6 8L10 12', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' }))
+      const chevD = h('svg', { width: 12, height: 12, viewBox: '0 0 16 16', fill: 'none', style: { color: 'var(--ink)', flex: 'none' } },
+        h('path', { d: 'M4 6L8 10L12 6', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' }))
 
-        h('div', { className: 'cb-qgrid' }, cells.map(([k, title, sub, tone]) =>
+      const billStatusInfo = b => {
+        if (b.status === 'settled') {
+          return b.verdict === 'win'
+            ? [en ? 'Settled · Right' : '已结清 · 对', 'var(--green)']
+            : [en ? 'Settled · Wrong' : '已结清 · 错', 'var(--red)']
+        }
+        if (b.status === 'skipped') return [tr(lang, 'skipped'), 'var(--mid)']
+        return [tr(lang, 'open'), 'var(--dim)']
+      }
+
+      const renderDrawer = (title, allList, slice, page, totalPages, onPage, onClose, extraAct, opts) => {
+        const startIdx = (page - 1) * PAGE_SIZE + 1
+        const endIdx = Math.min(allList.length, page * PAGE_SIZE)
+        const isMid = Boolean(opts && opts.isMid)
+        const hideHdr = Boolean(opts && opts.hideHdr)
+        return h('div', { className: 'cb-rv-drawer' + (isMid ? ' cb-rv-drawer-mid' : '') },
+          !hideHdr ? h('div', { className: 'cb-rv-dhdr' },
+            h('span', null, `${title} · ${tr(lang, 'rvSortDesc')}`),
+            h('span', { className: 'cb-mono' }, allList.length ? `${startIdx}–${endIdx} / ${allList.length}` : '0')) : null,
+          h('div', { className: 'cb-rv-dlist' },
+            slice.length ? slice.map(b => {
+              const [stTxt, stCol] = billStatusInfo(b)
+              return h('button', {
+                key: b.id, type: 'button', className: 'cb-rv-drow',
+                onClick: () => onOpen(b.id),
+              },
+              h('div', { className: 'cb-rv-drow-l' },
+                h('span', { className: 'cb-rv-ddate cb-mono' }, mmdd(b.createdAt)),
+                h('div', { className: 'cb-rv-dmain' },
+                  h('div', { className: 'cb-rv-dclaim' }, b.claim),
+                  h('div', { className: 'cb-rv-dmeta' },
+                    h('span', { style: { color: stCol } }, stTxt)))),
+              chevR)
+            }) : h('div', { className: 'cb-empty', style: { padding: '16px 0' } }, tr(lang, 'rvNoBills'))),
+          h('div', { className: 'cb-rv-pager-wrap' },
+            h('div', { className: 'cb-rv-pager' },
+              totalPages > 1
+                ? h('div', { className: 'cb-rv-pgrp' },
+                  totalPages > 5 ? h('button', { type: 'button', className: 'cb-rv-pbtn cb-mono', disabled: page <= 1, onClick: () => onPage(1), title: en ? 'First page' : '第一页' }, '«') : null,
+                  h('button', { type: 'button', className: 'cb-rv-pbtn', disabled: page <= 1, onClick: () => onPage(page - 1) }, chevL),
+                  h('span', { className: 'cb-rv-pnum cb-mono' }, `${page} / ${totalPages}`),
+                  h('button', { type: 'button', className: 'cb-rv-pbtn', disabled: page >= totalPages, onClick: () => onPage(page + 1) }, chevR),
+                  totalPages > 5 ? h('button', { type: 'button', className: 'cb-rv-pbtn cb-mono', disabled: page >= totalPages, onClick: () => onPage(totalPages), title: en ? 'Last page' : '末页' }, '»') : null)
+                : h('span', { className: 'cb-mono', style: { fontSize: '11px', color: 'var(--dim)' } }, en ? `${allList.length} bill(s)` : `共 ${allList.length} 笔`),
+              h('div', { className: 'cb-rv-pacts' },
+                extraAct || null,
+                h('button', { type: 'button', className: 'cb-rv-link', onClick: onClose }, tr(lang, 'collapse'))))))
+      }
+
+      // D1 SVG：中心生长面积块（原点向外按面积比例生长）
+      const renderD1Chart = () => {
+        const cx = 90, cy = 88, rx = 56, ry = 56, pad = 4, maxS = 48
+        return h('svg', { width: '100%', viewBox: '0 0 180 176', style: { maxWidth: '184px', display: 'block' } },
+          h('line', { x1: cx - rx, y1: cy, x2: cx + rx, y2: cy, stroke: 'var(--lineStrong)', strokeWidth: 1, strokeDasharray: '2.5 2.5' }),
+          h('line', { x1: cx, y1: cy - ry, x2: cx, y2: cy + ry, stroke: 'var(--lineStrong)', strokeWidth: 1, strokeDasharray: '2.5 2.5' }),
+          h('text', { x: cx, y: cy - ry - 7, textAnchor: 'middle', fontSize: 8.5, fill: 'var(--dim)' }, tr(lang, 'rvAxisPred')),
+          h('text', { x: cx, y: cy + ry + 13, textAnchor: 'middle', fontSize: 8.5, fill: 'var(--dim)' }, tr(lang, 'rvAxisUnpred')),
+          h('text', { x: cx - rx - 4, y: cy + 3, textAnchor: 'end', fontSize: 8.5, fill: 'var(--dim)' }, tr(lang, 'rvAxisCap')),
+          h('text', { x: cx + rx + 4, y: cy + 3, textAnchor: 'start', fontSize: 8.5, fill: 'var(--dim)' }, tr(lang, 'rvAxisUncap')),
+          quadMeta.map(q => {
+            const cnt = groups[q.k].length
+            const ratio = assessedTotal ? cnt / assessedTotal : 0
+            const [dx, dy] = q.dir
+            const isSel = activeQuad === q.k
+            if (ratio <= 0) {
+              const px = cx + (dx > 0 ? pad + 7 : -pad - 7)
+              const py = cy + (dy > 0 ? pad + 7 : -pad - 7)
+              return h('circle', { key: q.k, cx: px, cy: py, r: 2.3, fill: 'var(--card)', stroke: 'var(--lineStrong)', strokeWidth: 1 })
+            }
+            const side = Math.max(13, Math.min(maxS, 9 + (maxS - 9) * Math.sqrt(ratio)))
+            const x0 = cx + (dx > 0 ? pad : -pad - side)
+            const y0 = cy + (dy > 0 ? pad : -pad - side)
+            const px = cx + (dx > 0 ? pad + 6.5 : -pad - 6.5)
+            const py = cy + (dy > 0 ? pad + 6.5 : -pad - 6.5)
+            return h('g', {
+              key: q.k,
+              style: { cursor: 'pointer', opacity: activeQuad && !isSel ? 0.38 : 1, transition: 'opacity .15s ease' },
+              onClick: () => toggleQuad(q.k),
+            },
+            h('rect', { x: x0, y: y0, width: side, height: side, rx: 6, fill: q.bg, stroke: q.col, strokeWidth: isSel ? 2 : 1.2 }),
+            h('circle', { cx: px, cy: py, r: 2.2, fill: q.col }))
+          }))
+      }
+
+      const fulfillColor = fulfillRate === null ? 'var(--dim)' : 'var(--ink)'
+      const hitColor = hitRate === null ? 'var(--dim)' : 'var(--ink)'
+      const barPct = n => (total ? `${(n / total) * 100}%` : '0%')
+
+      return h('div', { className: 'cb-rv-wrap' },
+        // === 第 1 层：方案 A 横向仪表带 + 三色状态分段条 ===
+        h('section', null,
+          h('div', { className: 'cb-rv-sec' },
+            h('span', { className: 'cb-rv-stitle' }, tr(lang, 'rvStatsSec')),
+            h('div', { className: 'cb-sort-seg' },
+              [['all', tr(lang, 'rvRangeAll')], ['30', tr(lang, 'rvRange30')], ['90', tr(lang, 'rvRange90')]].map(([rk, rl]) =>
+                h('button', {
+                  key: rk, type: 'button',
+                  className: 'cb-sort-btn' + (range === rk ? ' on' : ''),
+                  onClick: () => { setRange(rk); setQuadPage(1); setModelPage(1) },
+                }, rl)))),
+          h('div', { className: 'cb-rv-card' },
+            h('div', { className: 'cb-rv-kpis' },
+              h('div', { className: 'cb-rv-kpi' },
+                h('div', { className: 'cb-rv-kv cb-mono', style: { color: fulfillColor } }, fulfillRate === null ? '—' : fulfillRate + '%'),
+                h('div', { className: 'cb-rv-kl' }, tr(lang, 'rvFulfill'))),
+              h('div', { className: 'cb-rv-kpi' },
+                h('div', { className: 'cb-rv-kv cb-mono', style: { color: hitColor } }, hitRate === null ? '—' : hitRate + '%'),
+                h('div', { className: 'cb-rv-kl' }, tr(lang, 'rvHit'))),
+              h('div', { className: 'cb-rv-kpi' },
+                h('div', { className: 'cb-rv-kv cb-mono' }, fmtShortYen(totalMoney)),
+                h('div', { className: 'cb-rv-kl' }, tr(lang, 'rvSpend'))),
+              h('div', { className: 'cb-rv-kpi' },
+                h('div', { className: 'cb-rv-kv cb-mono', style: { color: eviRate === null ? 'var(--dim)' : 'var(--ink)' } }, eviRate === null ? '—' : eviRate + '%'),
+                h('div', { className: 'cb-rv-kl' }, tr(lang, 'rvEvidence')))),
+            h('div', { className: 'cb-rv-bar-wrap' },
+              h('div', { className: 'cb-rv-bar' },
+                winCnt ? h('div', { className: 'cb-rv-bseg', style: { width: barPct(winCnt), background: 'var(--green)' } }) : null,
+                loseCnt ? h('div', { className: 'cb-rv-bseg', style: { width: barPct(loseCnt), background: 'var(--red)' } }) : null,
+                openCnt ? h('div', { className: 'cb-rv-bseg', style: { width: barPct(openCnt), background: 'var(--line)' } }) : null,
+                skipCnt ? h('div', { className: 'cb-rv-bseg', style: { width: barPct(skipCnt), background: 'var(--lineStrong)' } }) : null),
+              h('div', { className: 'cb-rv-foot' },
+                h('span', null, en
+                  ? `${total} total · ${winCnt} right · ${loseCnt} wrong · ${openCnt} open · ${skipCnt} skipped`
+                  : `共 ${total} 笔 · 对 ${winCnt} · 错 ${loseCnt} · 挂账 ${openCnt} · 逃单 ${skipCnt}`),
+                h('span', { className: 'cb-rv-foot-r' }, overCnt
+                  ? (en ? `${overCnt} over budget` : `超支 ${overCnt} 笔`)
+                  : ''))))),
+
+        // === 第 2 层：方案 D1 单一白卡（左中心生长面积块 + 右 4 行表 + 同框下延翻页） ===
+        h('section', null,
+          h('div', { className: 'cb-rv-sec' },
+            h('span', { className: 'cb-rv-stitle' }, tr(lang, 'rvQuadSec')),
+            h('span', { className: 'cb-rv-shint' }, en
+              ? `${assessedTotal} assessed · ${tr(lang, 'rvQuadHint')}`
+              : `已洞察 ${assessedTotal} 笔 · ${tr(lang, 'rvQuadHint')}`)),
+          h('div', { className: 'cb-rv-card' },
+            h('div', { className: 'cb-rv-quad-body' },
+              h('div', { className: 'cb-rv-qchart' }, renderD1Chart()),
+              h('div', { className: 'cb-rv-qrows' }, quadMeta.map(q => {
+                const cnt = groups[q.k].length
+                const isSel = activeQuad === q.k
+                return h('button', {
+                  key: q.k, type: 'button',
+                  className: 'cb-rv-qrow' + (isSel ? ' on' : '') + (!cnt ? ' zero' : ''),
+                  onClick: () => toggleQuad(q.k),
+                },
+                h('span', { className: 'cb-rv-qrow-l' },
+                  h('span', { className: 'cb-rv-dot', style: { background: cnt ? q.col : 'var(--lineStrong)' } }),
+                  h('span', { className: 'cb-rv-qname', style: isSel ? { color: q.col } : undefined }, q.name)),
+                h('span', { className: 'cb-rv-qrow-r' },
+                  h('span', { className: 'cb-rv-qpct cb-mono', style: isSel ? { color: q.col } : undefined }, pct(cnt) + '%'),
+                  h('span', { className: 'cb-rv-qcnt cb-mono' }, cntTxt(cnt))))
+              }))),
+            h(SmoothDrawer, { open: Boolean(activeQuad) },
+              activeQuad ? renderDrawer(
+                activeQuad === 'none' ? tr(lang, 'unassessedLbl') : (quadMeta.find(x => x.k === activeQuad) || {}).name,
+                quadBills, quadSlice, safeQuadPage, quadTotalPages, setQuadPage,
+                () => onFilterChange(null), null) : null),
+            groups.none.length && activeQuad !== 'none' ? h('div', { className: 'cb-rv-unass' },
+              h('span', null, en ? `${groups.none.length} bill(s) without AI insight` : `另有 ${groups.none.length} 笔${tr(lang, 'unassessedLbl')}`),
+              h('button', { type: 'button', className: 'cb-rv-link', onClick: () => toggleQuad('none') }, en ? 'View' : '查看')) : null)),
+
+        // === 第 3 层：巨人经验命中频次榜（就地手风琴无缝存根下拉 + 极限翻页） ===
+        h('section', null,
+          h('div', { className: 'cb-rv-sec' },
+            h('span', { className: 'cb-rv-stitle' }, tr(lang, 'rvModelSec')),
+            h('span', { className: 'cb-rv-shint' }, tr(lang, 'rvModelHint'))),
+          h('div', { className: 'cb-rv-card' },
+            modelRanking.length
+              ? h(React.Fragment, null,
+                h('div', { className: 'cb-rv-mrows' }, visibleModels.map((m, idx) => {
+                  const isSel = selModelId === m.id
+                  const col = toneVar(m.tone)
+                  const isLast = idx === visibleModels.length - 1
+                  return h(React.Fragment, { key: m.id },
+                    h('button', {
+                      type: 'button',
+                      className: 'cb-rv-mrow' + (isSel ? ' on' : ''),
+                      onClick: () => { setModelPage(1); setSelModelId(isSel ? null : m.id) },
+                    },
+                    h('span', { className: 'cb-rv-mname' }, m.name),
+                    h('span', { className: 'cb-rv-mtag', style: { color: col } }, m.topLbl),
+                    h('span', { className: 'cb-rv-mtrack' },
+                      h('span', { className: 'cb-rv-mfill', style: { width: Math.max(4, Math.min(100, Math.round((m.count / modelDenom) * 100))) + '%', background: col } })),
+                    h('span', { className: 'cb-rv-mr cb-mono' }, m.count, isSel ? chevD : chevR)),
+                    h(SmoothDrawer, { open: Boolean(isSel && activeModelObj) },
+                      isSel && activeModelObj ? renderDrawer(
+                        activeModelObj.name, activeModelObj.bills, modelSlice, safeModelPage, modelTotalPages, setModelPage,
+                        () => setSelModelId(null),
+                        onOpenModel ? h('button', { type: 'button', className: 'cb-rv-link primary', onClick: () => onOpenModel(activeModelObj.id) }, tr(lang, 'rvViewModel')) : null,
+                        { isMid: !isLast, hideHdr: true }) : null))
+                })),
+                modelRanking.length > 6 ? h('div', { className: 'cb-rv-unass' },
+                  h('span', null, en ? `${modelRanking.length} models triggered` : `共命中 ${modelRanking.length} 条巨人经验`),
+                  h('button', { type: 'button', className: 'cb-rv-link', onClick: () => setShowAllModels(v => !v) },
+                    showAllModels ? tr(lang, 'collapse') : `${tr(lang, 'rvShowAll')} (${modelRanking.length})`)) : null)
+              : h('div', { className: 'cb-empty', style: { padding: '22px 14px' } }, tr(lang, 'rvModelEmpty')))))
+    }
+
+    /* =========================================================================
+       11.5 决策模型库（单一真相优先读 /cognitive-bill-api/models，未重启时无缝兜底）
+       ========================================================================= */
+    const toneVar = tone => {
+      if (tone === 'green') return 'var(--green)'
+      if (tone === 'red') return 'var(--red)'
+      if (tone === 'amber') return 'var(--amberInk)'
+      if (tone === 'mid') return 'var(--mid)'
+      return 'var(--ink)'
+    }
+
+    const toneBgVar = tone => {
+      if (tone === 'green') return 'var(--greenBg)'
+      if (tone === 'red') return 'var(--redBg)'
+      if (tone === 'amber') return 'var(--amberBg)'
+      return 'var(--fill)'
+    }
+
+    function ModelGlyph({ id, stateKey, tone }) {
+      const color = toneVar(tone)
+      if (id === 'decision-quad') {
+        const hi = stateKey || 'cu'
+        const cells = [['cc', 'var(--ink)'], ['cu', 'var(--green)'], ['uc', 'var(--amberInk)'], ['uu', 'var(--red)']]
+        return h('span', { style: { display: 'inline-grid', gridTemplateColumns: 'repeat(2,7px)', gap: '2px' }, 'aria-hidden': 'true' },
+          cells.map(([k, c]) => h('span', { key: k, style: { width: '7px', height: '7px', borderRadius: '1.5px', background: hi === k ? c : 'var(--lineStrong)' } })))
+      }
+      if (id === 'fragility') {
+        const f = stateKey === 'fragile' ? '脆弱' : stateKey === 'robust' ? '强韧' : '反脆弱'
+        return h(FragilityGlyph, { fragility: f })
+      }
+      if (id === 'fat-tail') {
+        const d = stateKey === 'right-tail' ? '右肥尾' : stateKey === 'left-tail' ? '左肥尾' : '薄尾'
+        return h('span', { style: { color, display: 'inline-flex', alignItems: 'center' }, 'aria-hidden': 'true' },
+          h('svg', { width: 22, height: 12, viewBox: '0 0 32 15', fill: 'none' },
+            h('line', { x1: 2, y1: 13.5, x2: 30, y2: 13.5, stroke: 'currentColor', strokeOpacity: 0.22, strokeWidth: 1 }),
+            d === '右肥尾'
+              ? h('path', { d: 'M 2 13.5 C 5 13.5, 5.5 2.5, 9 2.5 C 12.5 2.5, 14.5 9.8, 30 10.6', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' })
+              : d === '左肥尾'
+                ? h('path', { d: 'M 2 10.6 C 17.5 9.8, 19.5 2.5, 23 2.5 C 26.5 2.5, 27 13.5, 30 13.5', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' })
+                : h('path', { d: 'M 2 13.5 L 5 13.5 C 10 13.5, 11.5 2.5, 16 2.5 C 20.5 2.5, 22 13.5, 27 13.5 L 30 13.5', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' })))
+      }
+      const wrap = children => h('span', { style: { color, display: 'inline-flex', alignItems: 'center' }, 'aria-hidden': 'true' },
+        h('svg', { width: 20, height: 12, viewBox: '0 0 24 14', fill: 'none' }, children))
+      if (id === 'one-two-way-door') {
+        if (stateKey === 'two-way') {
+          return wrap([
+            h('path', { key: 'a', d: 'M3 4.5H20M16.5 1.8L20.5 4.5L16.5 7.2', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+            h('path', { key: 'b', d: 'M21 9.5H4M7.5 6.8L3.5 9.5L7.5 12.2', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', strokeOpacity: 0.65 }),
+          ])
+        }
+        return wrap([
+          h('line', { key: 'l', x1: 12, y1: 2, x2: 12, y2: 12, stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' }),
+          h('path', { key: 'p', d: 'M3 7H20M16 3.5L20.5 7L16 10.5', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        ])
+      }
+      if (id === 'opportunity-cost') {
+        return wrap([
+          h('path', { key: 'p', d: 'M3 7H10L19 3M10 7L19 11', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+          h('circle', { key: 'c', cx: 19, cy: 3, r: 1.5, fill: 'currentColor' }),
+        ])
+      }
+      if (id === 'sunk-cost') {
+        return wrap([
+          h('line', { key: 'l', x1: 3, y1: 7, x2: 21, y2: 7, stroke: 'currentColor', strokeOpacity: 0.35, strokeDasharray: '2 2' }),
+          h('path', { key: 'p', d: 'M6 3V11M12 5V12M18 4V10', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' }),
+        ])
+      }
+      if (id === 'planning-fallacy') {
+        if (stateKey === 'bounded') {
+          return wrap([
+            h('rect', { key: 'r', x: 2, y: 5, width: 15, height: 4, rx: 2, fill: 'currentColor' }),
+            h('line', { key: 'l', x1: 20, y1: 2, x2: 20, y2: 12, stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' }),
+          ])
+        }
+        return wrap([
+          h('rect', { key: 'r1', x: 2, y: 2.5, width: 8, height: 3.2, rx: 1.5, fill: 'currentColor' }),
+          h('rect', { key: 'r2', x: 2, y: 8.2, width: 19, height: 3.2, rx: 1.5, stroke: 'currentColor', strokeWidth: 1.3, strokeDasharray: '2 1.5' }),
+        ])
+      }
+      if (id === 'falsifiability') {
+        if (stateKey === 'clean') {
+          return wrap([
+            h('circle', { key: 'c', cx: 4, cy: 7, r: 2, fill: 'currentColor' }),
+            h('path', { key: 'p', d: 'M7 7H19M16 4L19.5 7L16 10', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+          ])
+        }
+        return wrap([
+          h('path', { key: 'p', d: 'M3 3L19 7M3 11L19 7', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' }),
+          h('circle', { key: 'c', cx: 20, cy: 7, r: 2, fill: 'currentColor' }),
+        ])
+      }
+      if (id === 'goodhart') {
+        if (stateKey === 'aligned') {
+          return wrap([
+            h('circle', { key: 'o', cx: 12, cy: 7, r: 5, stroke: 'currentColor', strokeWidth: 1.4 }),
+            h('circle', { key: 'i', cx: 12, cy: 7, r: 2, fill: 'currentColor' }),
+          ])
+        }
+        return wrap([
+          h('circle', { key: 'o', cx: 15.5, cy: 7, r: 4.5, stroke: 'currentColor', strokeOpacity: 0.4, strokeWidth: 1.4 }),
+          h('circle', { key: 'i', cx: 7, cy: 7, r: 2.3, fill: 'currentColor' }),
+        ])
+      }
+      if (id === 'control-dichotomy') {
+        return wrap([
+          h('line', { key: 'l', x1: 12, y1: 2, x2: 12, y2: 12, stroke: 'currentColor', strokeWidth: 1.5, strokeDasharray: '2 2' }),
+          h('circle', { key: 'a', cx: 6, cy: 7, r: 2.8, fill: 'currentColor' }),
+          h('circle', { key: 'b', cx: 18, cy: 7, r: 2.8, stroke: 'currentColor', strokeWidth: 1.5 }),
+        ])
+      }
+      if (id === 'pre-mortem') {
+        return wrap([
+          h('path', { key: 'p1', d: 'M2 7H9M15 7H22', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' }),
+          h('path', { key: 'p2', d: 'M10.5 4.5L13.5 9.5M13.5 4.5L10.5 9.5', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' }),
+        ])
+      }
+      if (id === 'second-order') {
+        return wrap([
+          h('path', { key: 'p1', d: 'M3 4.5H19L16 2', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+          h('path', { key: 'p2', d: 'M19 9.5H5L8 12', stroke: 'currentColor', strokeWidth: 1.5, strokeDasharray: '2 1.5', strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        ])
+      }
+      if (id === 'bayesian-updating') {
+        return wrap([
+          h('path', { key: 'p1', d: 'M2 11 Q8 1 14 11', stroke: 'currentColor', strokeOpacity: 0.35, strokeWidth: 1.4, strokeLinecap: 'round' }),
+          h('path', { key: 'p2', d: 'M8 11 Q15 1 22 11', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' }),
+        ])
+      }
+      if (id === 'path-dependence') {
+        return wrap([
+          h('path', { key: 'p', d: 'M3 7H11L19 3M11 7L19 11', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+          h('circle', { key: 'c', cx: 19, cy: stateKey === 'flexible' ? 3 : 11, r: 2, fill: 'currentColor' }),
+        ])
+      }
+      if (id === 'learning-curve') {
+        return wrap([
+          h('path', {
+            key: 'p',
+            d: stateKey === 'flat' ? 'M3 7H21' : 'M3 3Q9 11 21 11',
+            stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round',
+          }),
+        ])
+      }
+      if (id === 'naval-leverage') {
+        return wrap(stateKey === 'linear' ? [
+          h('path', { key: 'p', d: 'M3 11L21 3', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' }),
+        ] : [
+          h('path', { key: 'p', d: 'M3 11H10M10 11L21 2M10 11L21 7M10 11L21 12', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        ])
+      }
+      if (id === 'base-rate') {
+        return wrap([
+          h('path', { key: 'b', d: 'M4 11V7M9 11V4M14 11V8', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' }),
+          h('circle', { key: 'd', cx: 20, cy: 3.5, r: 2, fill: 'currentColor' }),
+        ])
+      }
+      if (id === 'outcome-bias') {
+        return wrap([
+          h('path', { key: 'p', d: 'M3 7H10M14 4H21M14 10H21', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }),
+          h('circle', { key: 'c', cx: 12, cy: 7, r: 1.8, fill: 'currentColor' }),
+        ])
+      }
+      if (id === 'map-territory') {
+        return wrap([
+          h('rect', { key: 'm', x: 3, y: 3, width: 8, height: 8, rx: 1.2, stroke: 'currentColor', strokeWidth: 1.4 }),
+          h('path', { key: 't', d: 'M14 10L17 4L21 9', stroke: 'currentColor', strokeWidth: 1.5, strokeDasharray: '2 1.5', strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        ])
+      }
+      if (id === 'speech-act') {
+        return wrap([
+          h('path', { key: 'q', d: 'M3 3.5H14V9.5H8L5 12V9.5H3Z', stroke: 'currentColor', strokeWidth: 1.4, strokeLinejoin: 'round' }),
+          h('path', { key: 'a', d: 'M17 4L21 7L17 10', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        ])
+      }
+      return wrap([
+        h('path', { key: 'p', d: 'M4 11H20M12 3V11M6 6L12 4L18 8', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+      ])
+    }
+
+    function ModelStageArt({ id, stateKey, tone }) {
+      const c = toneVar(tone)
+      const bg = toneBgVar(tone)
+      const svg = children => h('svg', { width: 156, height: 78, viewBox: '0 0 156 84', fill: 'none', 'aria-hidden': 'true' }, children)
+      if (id === 'decision-quad') {
+        const hi = stateKey || 'cu'
+        const cells = [['cc', 44, 14, 'var(--ink)'], ['cu', 82, 14, 'var(--green)'], ['uc', 44, 46, 'var(--amberInk)'], ['uu', 82, 46, 'var(--red)']]
+        return svg([
+          ...cells.map(([k, x, y, col]) => h('rect', {
+            key: k, x, y, width: 30, height: 24, rx: 5,
+            fill: hi === k ? col : 'var(--fill)', fillOpacity: hi === k ? 0.22 : 1,
+            stroke: hi === k ? col : 'var(--lineStrong)', strokeWidth: hi === k ? 1.8 : 1.2,
+          })),
+        ])
+      }
+      if (id === 'fragility') {
+        if (stateKey === 'fragile') {
+          return svg([
+            h('line', { key: 'l', x1: 18, y1: 20, x2: 138, y2: 20, stroke: 'var(--dim)', strokeOpacity: 0.4, strokeDasharray: '3 3' }),
+            h('path', { key: 'f', d: 'M58 20 C92 20, 114 36, 136 68 L136 20 Z', fill: c, fillOpacity: 0.16 }),
+            h('path', { key: 'p', d: 'M20 20 L58 20 C92 20, 114 36, 136 68', stroke: c, strokeWidth: 2.4, strokeLinecap: 'round' }),
+          ])
+        }
+        if (stateKey === 'robust') {
+          return svg([
+            h('line', { key: 'a', x1: 22, y1: 42, x2: 134, y2: 42, stroke: c, strokeWidth: 2.4, strokeLinecap: 'round' }),
+            h('line', { key: 'b', x1: 22, y1: 28, x2: 22, y2: 56, stroke: 'var(--mid)', strokeWidth: 2, strokeLinecap: 'round' }),
+            h('line', { key: 'c', x1: 134, y1: 28, x2: 134, y2: 56, stroke: 'var(--mid)', strokeWidth: 2, strokeLinecap: 'round' }),
+          ])
+        }
+        return svg([
+          h('line', { key: 'l', x1: 18, y1: 64, x2: 138, y2: 64, stroke: 'var(--dim)', strokeOpacity: 0.4, strokeDasharray: '3 3' }),
+          h('path', { key: 'f', d: 'M58 64 C92 64, 114 48, 136 16 L136 64 Z', fill: c, fillOpacity: 0.16 }),
+          h('path', { key: 'p', d: 'M20 64 L58 64 C92 64, 114 48, 136 16', stroke: c, strokeWidth: 2.4, strokeLinecap: 'round' }),
+        ])
+      }
+      if (id === 'fat-tail') {
+        if (stateKey === 'right-tail') {
+          return svg([
+            h('line', { key: 'l', x1: 16, y1: 68, x2: 140, y2: 68, stroke: 'var(--dim)', strokeOpacity: 0.35 }),
+            h('path', { key: 'f', d: 'M68 48 C90 54, 114 55, 138 56 L138 68 L68 68 Z', fill: c, fillOpacity: 0.18 }),
+            h('path', { key: 'p', d: 'M18 68 C32 68, 36 16, 52 16 C66 16, 72 52, 138 56', stroke: c, strokeWidth: 2.2, strokeLinecap: 'round' }),
+          ])
+        }
+        if (stateKey === 'left-tail') {
+          return svg([
+            h('line', { key: 'l', x1: 16, y1: 68, x2: 140, y2: 68, stroke: 'var(--dim)', strokeOpacity: 0.35 }),
+            h('path', { key: 'f', d: 'M18 56 C42 55, 66 54, 88 48 L88 68 L18 68 Z', fill: c, fillOpacity: 0.18 }),
+            h('path', { key: 'p', d: 'M18 56 C84 52, 90 16, 104 16 C120 16, 124 68, 138 68', stroke: c, strokeWidth: 2.2, strokeLinecap: 'round' }),
+          ])
+        }
+        return svg([
+          h('line', { key: 'l', x1: 16, y1: 68, x2: 140, y2: 68, stroke: 'var(--dim)', strokeOpacity: 0.35 }),
+          h('path', { key: 'f', d: 'M24 68 C52 68, 60 16, 78 16 C96 16, 104 68, 132 68 Z', fill: 'var(--mid)', fillOpacity: 0.14 }),
+          h('path', { key: 'p', d: 'M18 68 L24 68 C52 68, 60 16, 78 16 C96 16, 104 68, 132 68 L138 68', stroke: c, strokeWidth: 2.2, strokeLinecap: 'round' }),
+        ])
+      }
+      if (id === 'one-two-way-door') {
+        if (stateKey === 'two-way') {
+          return svg([
+            h('rect', { key: 'r', x: 66, y: 12, width: 24, height: 60, rx: 4, stroke: c, strokeWidth: 1.6, fill: bg }),
+            h('line', { key: 'd', x1: 78, y1: 12, x2: 78, y2: 72, stroke: c, strokeOpacity: 0.35, strokeDasharray: '3 3' }),
+            h('path', { key: 'a', d: 'M22 33 H130 M122 26 L132 33 L122 40', stroke: c, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+            h('path', { key: 'b', d: 'M132 52 H24 M32 45 L22 52 L32 59', stroke: c, strokeWidth: 2, strokeOpacity: 0.7, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+          ])
+        }
+        return svg([
+          h('rect', { key: 'r', x: 66, y: 12, width: 24, height: 60, rx: 4, stroke: c, strokeWidth: 1.6, fill: bg }),
+          h('line', { key: 's', x1: 90, y1: 12, x2: 90, y2: 72, stroke: c, strokeWidth: 2.4 }),
+          h('path', { key: 'a', d: 'M22 42 H130 M122 35 L132 42 L122 49', stroke: c, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+          h('path', { key: 'x', d: 'M112 58 H96 M97 53 L103 63 M103 53 L97 63', stroke: c, strokeWidth: 1.6, strokeLinecap: 'round' }),
+        ])
+      }
+      if (id === 'opportunity-cost') {
+        return svg([
+          h('path', { key: 'a', d: 'M24 44 H70 L126 22', stroke: c, strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+          h('path', { key: 'b', d: 'M70 44 L126 64', stroke: 'var(--dim)', strokeWidth: 1.8, strokeDasharray: '4 3', strokeLinecap: 'round' }),
+          h('circle', { key: 'c1', cx: 128, cy: 22, r: 4.5, fill: c }),
+          h('circle', { key: 'c2', cx: 128, cy: 64, r: 4.5, stroke: 'var(--dim)', strokeWidth: 1.6 }),
+        ])
+      }
+      if (id === 'sunk-cost') {
+        return svg([
+          h('line', { key: 'l', x1: 20, y1: 42, x2: 136, y2: 42, stroke: 'var(--dim)', strokeDasharray: '3 3' }),
+          h('rect', { key: 'r1', x: 32, y: 26, width: 16, height: 42, rx: 4, fill: 'var(--dim)', fillOpacity: 0.25 }),
+          h('rect', { key: 'r2', x: 64, y: 34, width: 16, height: 34, rx: 4, fill: 'var(--dim)', fillOpacity: 0.25 }),
+          h('rect', { key: 'r3', x: 102, y: 20, width: 18, height: 22, rx: 4, fill: c, fillOpacity: 0.24, stroke: c, strokeWidth: 1.8 }),
+        ])
+      }
+      if (id === 'planning-fallacy') {
+        if (stateKey === 'bounded') {
+          return svg([
+            h('rect', { key: 'a', x: 26, y: 24, width: 86, height: 12, rx: 4, fill: bg, stroke: c, strokeWidth: 1.5 }),
+            h('rect', { key: 'b', x: 26, y: 46, width: 80, height: 12, rx: 4, fill: c, fillOpacity: 0.8 }),
+            h('line', { key: 'l', x1: 118, y1: 16, x2: 118, y2: 68, stroke: c, strokeWidth: 1.6, strokeDasharray: '3 3' }),
+          ])
+        }
+        return svg([
+          h('rect', { key: 'a', x: 20, y: 24, width: 44, height: 12, rx: 4, fill: 'var(--ink)', fillOpacity: 0.85 }),
+          h('rect', { key: 'b', x: 20, y: 46, width: 44, height: 12, rx: 4, fill: c, fillOpacity: 0.35 }),
+          h('rect', { key: 'c', x: 68, y: 46, width: 68, height: 12, rx: 4, stroke: c, strokeWidth: 1.6, strokeDasharray: '3 3', fill: bg }),
+        ])
+      }
+      if (id === 'falsifiability') {
+        if (stateKey === 'clean') {
+          return svg([
+            h('circle', { key: 'a', cx: 34, cy: 42, r: 7, fill: c }),
+            h('path', { key: 'p', d: 'M46 42 H110 M103 36 L112 42 L103 48', stroke: c, strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+            h('circle', { key: 'b', cx: 124, cy: 42, r: 7, stroke: c, strokeWidth: 2, fill: bg }),
+          ])
+        }
+        return svg([
+          h('circle', { key: 'a', cx: 34, cy: 24, r: 6, fill: c }),
+          h('circle', { key: 'b', cx: 34, cy: 60, r: 6, fill: 'var(--dim)' }),
+          h('path', { key: 'p', d: 'M43 26 L112 40 M43 58 L112 44', stroke: c, strokeWidth: 2, strokeLinecap: 'round' }),
+          h('circle', { key: 'c', cx: 122, cy: 42, r: 7, stroke: c, strokeWidth: 2, fill: bg }),
+        ])
+      }
+      if (id === 'goodhart') {
+        if (stateKey === 'aligned') {
+          return svg([
+            h('circle', { key: 'o', cx: 78, cy: 42, r: 24, stroke: c, strokeOpacity: 0.3, strokeWidth: 2 }),
+            h('circle', { key: 'm', cx: 78, cy: 42, r: 14, stroke: c, strokeOpacity: 0.55, strokeWidth: 1.6 }),
+            h('circle', { key: 'i', cx: 78, cy: 42, r: 5, fill: c }),
+          ])
+        }
+        return svg([
+          h('circle', { key: 'o', cx: 96, cy: 42, r: 24, stroke: 'var(--lineStrong)', strokeWidth: 2 }),
+          h('circle', { key: 'm', cx: 96, cy: 42, r: 14, stroke: 'var(--dim)', strokeWidth: 1.5 }),
+          h('circle', { key: 'd', cx: 96, cy: 42, r: 4, fill: 'var(--dim)' }),
+          h('circle', { key: 'a', cx: 50, cy: 42, r: 10, stroke: c, strokeWidth: 2, fill: bg }),
+          h('circle', { key: 'b', cx: 50, cy: 42, r: 3.5, fill: c }),
+        ])
+      }
+      if (id === 'control-dichotomy') {
+        return svg([
+          h('line', { key: 'l', x1: 78, y1: 14, x2: 78, y2: 70, stroke: 'var(--dim)', strokeWidth: 1.6, strokeDasharray: '4 3' }),
+          h('circle', { key: 'a', cx: 46, cy: 42, r: 14, fill: c, fillOpacity: 0.18, stroke: c, strokeWidth: 2 }),
+          h('circle', { key: 'b', cx: 110, cy: 42, r: 14, stroke: 'var(--dim)', strokeWidth: 1.8, strokeDasharray: '3 3' }),
+        ])
+      }
+      if (id === 'pre-mortem') {
+        return svg([
+          h('path', { key: 'a', d: 'M22 44 H66', stroke: 'var(--ink)', strokeWidth: 2.2, strokeLinecap: 'round' }),
+          h('path', { key: 'b', d: 'M90 44 H134', stroke: 'var(--dim)', strokeWidth: 2, strokeDasharray: '4 4', strokeLinecap: 'round' }),
+          h('path', { key: 'x', d: 'M72 34 L84 54 M84 34 L72 54', stroke: c, strokeWidth: 2.4, strokeLinecap: 'round' }),
+        ])
+      }
+      if (id === 'second-order') {
+        return svg([
+          h('line', { key: 'w', x1: 120, y1: 18, x2: 120, y2: 66, stroke: 'var(--mid)', strokeWidth: 2, strokeLinecap: 'round' }),
+          h('path', { key: 'a', d: 'M26 34 H114 M107 28 L115 34 L107 40', stroke: 'var(--ink)', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+          h('path', { key: 'b', d: 'M114 52 H34 M41 46 L32 52 L41 58', stroke: c, strokeWidth: 2, strokeDasharray: '4 3', strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        ])
+      }
+      if (id === 'bayesian-updating') {
+        const anchored = stateKey === 'anchored'
+        return svg([
+          h('line', { key: 'ax', x1: 20, y1: 66, x2: 136, y2: 66, stroke: 'var(--lineStrong)', strokeWidth: 1.4 }),
+          h('path', { key: 'pr', d: 'M26 66 Q58 14 90 66', stroke: 'var(--dim)', strokeWidth: 1.8, strokeDasharray: '4 3', fill: 'none' }),
+          h('path', { key: 'po', d: anchored ? 'M30 66 Q62 16 94 66' : 'M62 66 Q98 10 132 66', stroke: c, strokeWidth: 2.2, fill: bg }),
+          h('path', { key: 'ar', d: anchored ? 'M58 32 H64' : 'M60 32 H92 M86 27 L93 32 L86 37', stroke: c, strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        ])
+      }
+      if (id === 'path-dependence') {
+        const flex = stateKey === 'flexible'
+        return svg([
+          h('path', { key: 'a', d: 'M24 44 H66 L124 22', stroke: flex ? c : 'var(--dim)', strokeWidth: flex ? 2.2 : 1.6, strokeDasharray: flex ? undefined : '4 3', strokeLinecap: 'round', strokeLinejoin: 'round' }),
+          h('path', { key: 'b', d: 'M66 44 L124 64', stroke: flex ? 'var(--dim)' : c, strokeWidth: flex ? 1.6 : 2.2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+          h('circle', { key: 'n', cx: 66, cy: 44, r: 4.5, fill: 'var(--ink)' }),
+          h('circle', { key: 'e', cx: 124, cy: flex ? 22 : 64, r: 5.5, fill: c }),
+        ])
+      }
+      if (id === 'learning-curve') {
+        const flat = stateKey === 'flat'
+        return svg([
+          h('line', { key: 'ax', x1: 24, y1: 66, x2: 134, y2: 66, stroke: 'var(--lineStrong)', strokeWidth: 1.4 }),
+          h('line', { key: 'ay', x1: 24, y1: 16, x2: 24, y2: 66, stroke: 'var(--lineStrong)', strokeWidth: 1.4 }),
+          h('path', { key: 'cv', d: flat ? 'M32 36 H128' : 'M32 20 Q56 58 128 60', stroke: c, strokeWidth: 2.4, strokeLinecap: 'round', fill: 'none' }),
+          h('circle', { key: 'd1', cx: 32, cy: flat ? 36 : 20, r: 4, fill: c }),
+          h('circle', { key: 'd2', cx: 128, cy: flat ? 36 : 60, r: 4.5, fill: c }),
+        ])
+      }
+      if (id === 'naval-leverage') {
+        const lin = stateKey === 'linear'
+        return svg(lin ? [
+          h('line', { key: 'ax', x1: 24, y1: 66, x2: 134, y2: 66, stroke: 'var(--lineStrong)', strokeWidth: 1.4 }),
+          h('line', { key: 'ln', x1: 30, y1: 60, x2: 126, y2: 24, stroke: c, strokeWidth: 2.2, strokeLinecap: 'round' }),
+          h('circle', { key: 'd1', cx: 30, cy: 60, r: 4, fill: c }),
+          h('circle', { key: 'd2', cx: 126, cy: 24, r: 4, fill: c }),
+        ] : [
+          h('path', { key: 'in', d: 'M24 44 H62', stroke: 'var(--ink)', strokeWidth: 2.2, strokeLinecap: 'round' }),
+          h('path', { key: 'f1', d: 'M62 44 L126 18', stroke: c, strokeWidth: 2, strokeLinecap: 'round' }),
+          h('path', { key: 'f2', d: 'M62 44 L126 44', stroke: c, strokeWidth: 2, strokeLinecap: 'round' }),
+          h('path', { key: 'f3', d: 'M62 44 L126 68', stroke: c, strokeWidth: 2, strokeLinecap: 'round' }),
+          h('circle', { key: 'n', cx: 62, cy: 44, r: 5, fill: c }),
+        ])
+      }
+      if (id === 'base-rate') {
+        return svg([
+          h('line', { key: 'ax', x1: 20, y1: 66, x2: 136, y2: 66, stroke: 'var(--lineStrong)', strokeWidth: 1.4 }),
+          h('rect', { key: 'b1', x: 30, y: 46, width: 14, height: 20, rx: 3, fill: 'var(--fill)', stroke: 'var(--lineStrong)', strokeWidth: 1.2 }),
+          h('rect', { key: 'b2', x: 52, y: 28, width: 14, height: 38, rx: 3, fill: 'var(--fill)', stroke: 'var(--lineStrong)', strokeWidth: 1.2 }),
+          h('rect', { key: 'b3', x: 74, y: 42, width: 14, height: 24, rx: 3, fill: 'var(--fill)', stroke: 'var(--lineStrong)', strokeWidth: 1.2 }),
+          h('circle', { key: 'out', cx: 120, cy: 22, r: 6.5, fill: bg, stroke: c, strokeWidth: 2.2 }),
+        ])
+      }
+      if (id === 'outcome-bias') {
+        const sep = stateKey === 'separated'
+        return svg([
+          h('rect', { key: 'd', x: 24, y: 30, width: 34, height: 26, rx: 6, fill: 'var(--fill)', stroke: 'var(--ink)', strokeWidth: 1.6 }),
+          h('path', { key: 'a1', d: 'M58 43 H82 L116 24', stroke: sep ? c : 'var(--dim)', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+          h('path', { key: 'a2', d: 'M82 43 L116 62', stroke: sep ? 'var(--dim)' : c, strokeWidth: 2, strokeDasharray: sep ? '4 3' : undefined, strokeLinecap: 'round' }),
+          h('circle', { key: 'c1', cx: 122, cy: 24, r: 5, fill: sep ? c : 'var(--dim)' }),
+          h('circle', { key: 'c2', cx: 122, cy: 62, r: 5, fill: sep ? 'var(--dim)' : c }),
+        ])
+      }
+      if (id === 'map-territory') {
+        return svg([
+          h('rect', { key: 'm', x: 24, y: 22, width: 42, height: 42, rx: 6, fill: 'var(--fill)', stroke: 'var(--ink)', strokeWidth: 1.8 }),
+          h('path', { key: 'mg', d: 'M24 43 H66 M45 22 V64', stroke: 'var(--lineStrong)', strokeWidth: 1.2 }),
+          h('path', { key: 't', d: 'M82 58 L98 28 L112 46 L124 24 L136 58 Z', fill: bg, stroke: c, strokeWidth: 2, strokeLinejoin: 'round' }),
+        ])
+      }
+      if (id === 'speech-act') {
+        const shift = stateKey === 'moved-goalposts'
+        return svg(shift ? [
+          h('path', { key: 'g1', d: 'M34 62 V26 H62 V62', stroke: 'var(--dim)', strokeWidth: 1.8, strokeDasharray: '4 3', strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' }),
+          h('path', { key: 'ar', d: 'M68 44 H90 M84 38 L92 44 L84 50', stroke: c, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+          h('path', { key: 'g2', d: 'M98 62 V26 H126 V62', stroke: c, strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' }),
+        ] : [
+          h('path', { key: 'q', d: 'M26 24 H84 V56 H50 L36 68 V56 H26 Z', fill: bg, stroke: c, strokeWidth: 2, strokeLinejoin: 'round' }),
+          h('path', { key: 'ac', d: 'M96 40 H128 M120 33 L129 40 L120 47', stroke: 'var(--ink)', strokeWidth: 2, strokeDasharray: '4 3', strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        ])
+      }
+      return svg([
+        h('line', { key: 'b', x1: 30, y1: 64, x2: 126, y2: 64, stroke: 'var(--mid)', strokeWidth: 2, strokeLinecap: 'round' }),
+        h('line', { key: 'p', x1: 78, y1: 24, x2: 78, y2: 64, stroke: 'var(--mid)', strokeWidth: 2, strokeLinecap: 'round' }),
+        h('path', { key: 's', d: 'M36 36 L78 26 L120 46', stroke: c, strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        h('circle', { key: 'l', cx: 36, cy: 36, r: 5, fill: 'var(--green)' }),
+        h('circle', { key: 'r', cx: 120, cy: 46, r: 6.5, fill: c }),
+      ])
+    }
+
+    const FALLBACK_MODELS = {
+      version: 4,
+      groups: [
+        { key: 'env', zh: '进环境', en: 'Environment' },
+        { key: 'risk', zh: '担风险', en: 'Risk' },
+        { key: 'cost', zh: '付代价', en: 'Cost' },
+        { key: 'learn', zh: '得认知', en: 'Learning' },
+        { key: 'other', zh: '其他', en: 'Other' },
+      ],
+      base: {
+        id: 'decision-quad',
+        zh: {
+          name: '决策四象限', tag: '投入可控 × 结果可预测', source: '弗兰克·奈特《风险、不确定性与利润》(1921) · 边界控制框架',
+          one: '每笔账单常驻底座，用来观察你长期处在稳健区、试错区还是失控区。',
+          lead: '所有行动先落在这张二维底座上：横轴看投入上限有没有锁住，纵轴看结果是否处于已知可预测区间。单看一笔定底线，攒够几十笔就能照出你的真实行动分布。',
+          triggers: ['每一笔进入账单的有效预判都会落位四象限，作为复盘看板的统一主坐标', '投入不可控时无论结果能否预测，都优先触发风险边界警示'],
+          exclusions: ['结果不可预测本身不是坏事：小成本试错往往是最有认知增量的探索区'],
+          posCase: { title: '小成本试错：花 1 天做标准报价清单测试客户响应', desc: '金钱与时间上限清晰，结果强依赖外部客户反应，落在「投入可控 · 结果不可预测」探索象限。' },
+          negCase: { title: '高风险失控：不设改稿上限接非标大单，或交出对外发声权', desc: '代价边界失守且结果不可控，落在「投入不可控 · 结果不可预测」红区。' },
+          aiRule: '每笔有效预判必须结合场景客观判定 inputControllable 与 resultPredictable。',
+        },
+        en: {
+          name: 'Decision Quadrant', tag: 'Capped Input × Predictable Outcome', source: 'Frank Knight (1921) · Boundary Control',
+          one: 'Base coordinate on every bill, mapping steady execution, bounded trials, and uncapped risk.',
+          lead: 'Every valid bill maps onto two axes: whether downside input is truly capped, and whether the outcome falls within a predictable range.',
+          triggers: ['Applied to every valid bill as the primary Review axis', 'Uncapped downside triggers a risk warning regardless of predictability'],
+          exclusions: ['Unpredictable outcomes are not inherently bad—bounded trials drive real learning'],
+          posCase: { title: 'Bounded trial: 1 day on a transparent quote sheet', desc: 'Capped downside with uncertain market response.' },
+          negCase: { title: 'High-risk zone: unlimited revisions or untested public auto-reply', desc: 'Uncapped downside with unpredictable fallout.' },
+          aiRule: 'Judge inputControllable and resultPredictable from real context.',
+        },
+        states: [
+          { key: 'cc', tone: 'ink', zh: { label: '稳健执行', caption: '投入可控 · 结果可预测：熟手常规动作，重点守住效率与纪律。' }, en: { label: 'Steady', caption: 'Capped input & predictable outcome.' } },
+          { key: 'cu', tone: 'green', zh: { label: '小成本试错', caption: '投入可控 · 结果不可预测：输得起的探索区，最适合检验新认知。' }, en: { label: 'Bounded Trial', caption: 'Capped input & unpredictable outcome.' } },
+          { key: 'uc', tone: 'amber', zh: { label: '边界缺失', caption: '投入不可控 · 结果可预测：事情熟悉但没锁止损，容易拖成黑洞。' }, en: { label: 'Missing Cap', caption: 'Uncapped input & predictable outcome.' } },
+          { key: 'uu', tone: 'red', zh: { label: '高风险失控', caption: '投入不可控 · 结果不可预测：既没退路又没把握，易酿不可逆损失。' }, en: { label: 'High Risk', caption: 'Uncapped input & unpredictable outcome.' } },
+        ],
+      },
+      models: [
+        { id: 'fragility', group: 'risk', tone: 'green', zh: { name: '脆弱与反脆弱', source: '塔勒布《反脆弱》(2012) · 延森不等式', one: '误差一来是受伤暴增，还是下行封死且借波动放大', lead: '看收益函数对波动的弯曲方向：误差越大伤害呈非线性暴增是脆弱，输赢有界是强韧，下行封死且能从试错波动中规模获益才是反脆弱。', triggers: ['同时存在下行封死与无上限规模杠杆博弈'], exclusions: ['「成本低 + 能复用」不等于反脆弱，个人排障与知识库一律归强韧'], posCase: { title: '真反脆弱：可复用到大批客户的透明报价表', desc: '成本封顶，跑通后零边际成本规模复制。' }, negCase: { title: '误判反例：自建 VPN 节点解决个人断连', desc: '收益上限即不再断连，属强韧。' }, aiRule: '严守反脆弱硬门槛，个人效率工具一律归强韧。' }, en: { name: 'Fragile vs Antifragile', source: 'Nassim Taleb (2012)', one: 'Does volatility amplify harm, stay bounded, or unlock scalable upside?', lead: 'Inspect payoff curvature under error and volatility.', triggers: ['Clear asymmetry between capped downside and scalable upside'], exclusions: ['Cheap + reusable personal tools are robust, not antifragile'], posCase: { title: 'Standardized quote sheet for leads', desc: 'Capped downside with scalable reuse.' }, negCase: { title: 'Personal VPN node fix', desc: 'Bounded upside—robust, not antifragile.' }, aiRule: 'Reserve antifragile for capped downside plus scalable upside.' }, states: [{ key: 'antifragile', tone: 'green', zh: { label: '反脆弱', caption: '凸性曲线：下行硬封死且具备规模化无上限上行。' }, en: { label: 'Antifragile', caption: 'Convex payoff with capped downside.' } }, { key: 'robust', tone: 'ink', zh: { label: '强韧', caption: '平直有界：输得起、抗常规波动，收益有天花板。' }, en: { label: 'Robust', caption: 'Bounded payoff.' } }, { key: 'fragile', tone: 'red', zh: { label: '脆弱', caption: '凹性曲线：一旦出错代价非线性放大甚至清零。' }, en: { label: 'Fragile', caption: 'Concave downside explosion.' } }] },
+        { id: 'fat-tail', group: 'risk', tone: 'mid', zh: { name: '薄尾与肥尾', source: '塔勒布《黑天鹅》(2007) · 极值分布', one: '结果锁在均值附近，还是由极少数极端事件决定全局', lead: '区分平均斯坦（薄尾）与极端斯坦（肥尾）——防左肥尾清零，找右肥尾放大。', triggers: ['先查一次致命左尾，再查脱离线性工时的规模右尾'], exclusions: ['单客交付、按小时计费、内部整理均属薄尾'], posCase: { title: '真左肥尾：主号发擦边争议内容', desc: '撞上一次审核阈值即主号清零。' }, negCase: { title: '误判反例：整理部门绩效模板', desc: '产出有明确上限，属薄尾。' }, aiRule: '左尾检查优先于右尾，个人小幅提效一律归薄尾。' }, en: { name: 'Thin vs Fat Tails', source: 'Nassim Taleb (2007)', one: 'Bounded near average, or dominated by rare extremes?', lead: 'Separate thin-tailed linear domains from fat-tailed extremes.', triggers: ['Screen for ruinous left tails first, then scalable right tails'], exclusions: ['Hourly labor and single-client work are thin-tailed'], posCase: { title: 'Borderline bait on main account', desc: 'One strike wipes out equity.' }, negCase: { title: 'Internal KPI template', desc: 'Bounded scope—thin tail.' }, aiRule: 'Screen left tails before right tails.' }, states: [{ key: 'thin', tone: 'ink', zh: { label: '薄尾', caption: '结果集中在可预估区间。' }, en: { label: 'Thin Tail', caption: 'Outcomes cluster near average.' } }, { key: 'right-tail', tone: 'green', zh: { label: '右肥尾', caption: '左侧截断、右侧拖出极长爆发尾巴。' }, en: { label: 'Right Fat Tail', caption: 'Capped downside, open-ended upside.' } }, { key: 'left-tail', tone: 'red', zh: { label: '左肥尾', caption: '平时小赢封顶，左侧藏致命清零风险。' }, en: { label: 'Left Fat Tail', caption: 'Capped gains hiding ruinous tail risk.' } }] },
+        { id: 'one-two-way-door', group: 'risk', tone: 'red', zh: { name: '单向门与双向门', source: '不可逆投资理论（Dixit & Pindyck, 1994）· 贝索斯框架', one: '走错后能不能原路撤回，还是跨过去就没有退路', lead: '行动前先判断可逆性：可逆的双向门快试，不可逆的单向门先锁死最坏代价。', triggers: ['对外发消息、公开发布、签合约、大额资金或交出账号代理权'], exclusions: ['纯本地可随时删除回滚的练习不渲染单向门焦虑'], posCase: { title: '真单向门：让未验证 AI 直接代回飞书消息', desc: '发出去即本人表态，说错无法真正撤回。' }, negCase: { title: '误判反例：本地试用一款新笔记工具', desc: '随时卸载退回旧工具，属双向门。' }, aiRule: '核对是否存在外部不可撤销后果，若忽略隐性消耗直接点明落差。' }, en: { name: 'One-Way vs Two-Way Doors', source: 'Dixit & Pindyck (1994) · Bezos', one: 'Can you walk back out cheaply, or is there no undo button?', lead: 'Check reversibility before acting.', triggers: ['Public speech, client replies, binding contracts, major cash'], exclusions: ['Local reversible trials'], posCase: { title: 'Bot auto-replying on work chat', desc: 'Every message speaks as you irreversibly.' }, negCase: { title: 'Testing a local note app', desc: 'Easy uninstall—two-way door.' }, aiRule: 'Flag irreversible external fallout when hidden cost is marked none.' }, states: [{ key: 'two-way', tone: 'green', zh: { label: '双向门', caption: '可低成本原路退回，适合快试。' }, en: { label: 'Two-Way Door', caption: 'Low-cost reversible trial.' } }, { key: 'one-way', tone: 'red', zh: { label: '单向门', caption: '跨过去没有撤回键，对外信誉/合约受损难复原。' }, en: { label: 'One-Way Door', caption: 'Irreversible external consequence.' } }] },
+        { id: 'opportunity-cost', group: 'cost', tone: 'amber', zh: { name: '机会成本', source: '维塞尔 (1889/1914) · 经济学核心定律', one: '选了这件事，同时悄悄放弃掉的最优替代项是什么', lead: '真实代价不只是账面花掉的钱和时间，还包括被迫放弃的更高优替代事项。', triggers: ['把数天以上连续时间投向低紧迫支线且认为「不花钱=零成本」'], exclusions: ['1–2 小时轻试探不强行说教'], posCase: { title: '关键交付周花 5 天从零折腾完美知识库', desc: '账面无需现金，实际挤占核心交付窗口。' }, negCase: { title: '周末花 1 小时改简历标题', desc: '无明显高优挤压。' }, aiRule: '当大块时间押在支线且自认零成本时，点出被挤占的核心时间窗口。' }, en: { name: 'Opportunity Cost', source: 'Friedrich von Wieser (1889)', one: 'What next-best option are you silently giving up?', lead: 'True cost includes the highest-value alternative displaced.', triggers: ['Multi-day focus on low-urgency tweaks framed as free'], exclusions: ['Quick 1-2 hour tests'], posCase: { title: '5 days tweaking a wiki during launch week', desc: 'Zero cash, high displaced delivery.' }, negCase: { title: '1 hour updating a headline', desc: 'Negligible displacement.' }, aiRule: 'Surface displaced core focus on multi-day side work.' }, states: [{ key: 'hidden-tradeoff', tone: 'amber', zh: { label: '隐性挤占', caption: '不花钱不等于零成本，大块注意力正挤占高优主线。' }, en: { label: 'Hidden Trade-off', caption: 'Scarce attention displacing higher priorities.' } }, { key: 'clean-slot', tone: 'green', zh: { label: '置换清晰', caption: '投入窗口轻且边界明确。' }, en: { label: 'Low Displacement', caption: 'Light bounded slot.' } }] },
+        { id: 'sunk-cost', group: 'cost', tone: 'red', zh: { name: '沉没成本', source: 'Arkes & Blumer (1985) · 塞勒', one: '是在为未来收益买单，还是为过去收不回的投入填坑', lead: '已经花出去的钱和时间拿不回来了，只看从今天起新增一笔值不值。', triggers: ['原话出现「已经投了 X 个月 / 买都买了 / 不甘心」等回望式加码理由'], exclusions: ['无历史套牢投入的首次尝试绝不触发'], posCase: { title: '在不回消息的合作方磨了 2 个月，打算再出钱请吃饭推进', desc: '理由来自前面花太多时间不甘心，而非眼下有新推进信号。' }, negCase: { title: '首次联系新客户发报价', desc: '无历史沉没投入。' }, aiRule: '仅当原文显式提及过去已投入不甘心时，拆开历史沉没与今天新增一笔。' }, en: { name: 'Sunk Cost Fallacy', source: 'Arkes & Blumer (1985)', one: 'Paying for future upside, or throwing effort after past spend?', lead: 'Judge the next step solely on forward payoff.', triggers: ['Citing prior spend or months invested as the reason to continue'], exclusions: ['Fresh first-time actions'], posCase: { title: 'Spending more on a 2-month stalled deal', desc: 'Driven by past spend rather than forward signal.' }, negCase: { title: 'First quote to a new lead', desc: 'No prior sunk cost.' }, aiRule: 'Separate unrecoverable past from today’s fresh stake.' }, states: [{ key: 'sunk-trap', tone: 'red', zh: { label: '沉没加码', caption: '理由混入了「不甘心过去白费」，需独立算今天这一笔值不值。' }, en: { label: 'Sunk-Cost Drag', caption: 'Evaluate today’s stake independently of past spend.' } }] },
+        { id: 'planning-fallacy', group: 'cost', tone: 'amber', zh: { name: '规划谬误', source: '卡尼曼 & 特沃斯基 (1979)', one: '按一切顺利估工期，漏算排障、返工与跨人对齐黑洞', lead: '预估时天然按顺风理想脚本算耗时，系统性忽略排障、修改与他人配合延迟。', triggers: ['含排障、体系搭建、跨人推进或非标改稿，但工期填极短/不确定或无隐性消耗'], exclusions: ['有稳定历史工时基准的熟手常规活不触发'], posCase: { title: '花半天整理绩效方法并在新公司推进落地', desc: '半天只够写文档，跨部门对齐才是真耗口。' }, negCase: { title: '按固定模板出老客户月报', desc: '历史工时稳定。' }, aiRule: '交叉核对行动隐含耗时与所填投入，直指最容易超支的一环。' }, en: { name: 'Planning Fallacy', source: 'Kahneman & Tversky (1979)', one: 'Best-case schedule missing debugging, rework, and alignment drag', lead: 'People systematically underestimate hidden friction and delays.', triggers: ['Debugging, rollouts, or subjective design with short/uncapped time'], exclusions: ['Known repeatable tasks'], posCase: { title: 'Half a day to build & roll out a KPI system', desc: 'Alignment eats weeks beyond drafting.' }, negCase: { title: 'Fixed-template monthly report', desc: 'Known baseline.' }, aiRule: 'Name the hidden step most likely to overrun.' }, states: [{ key: 'overflow', tone: 'amber', zh: { label: '超支黑洞', caption: '排障、返工与跨人对齐常把真实耗时拉长 2–3 倍。' }, en: { label: 'Overrun Trap', caption: 'Hidden friction multiplies actual hours.' } }, { key: 'bounded', tone: 'green', zh: { label: '工期清晰', caption: '动作单一且少外部依赖。' }, en: { label: 'Well-Bounded', caption: 'Low schedule-creep risk.' } }] },
+        { id: 'falsifiability', group: 'verify', tone: 'green', zh: { name: '可证伪性与变量控制', source: '波普尔 (1934) · 密尔五法 (1843)', one: '到期凭什么算错，有没有把两个独立变量混在一单验', lead: '必须说清什么事实算错，且避免把两层独立因果绑在一单里导致归错因。', triggers: ['一句话捆绑两层独立因果，或存在显见替代归因'], exclusions: ['单动作对应单事实时严禁强行硬拆'], posCase: { title: '自建节点学会技能 + 解决模型断连', desc: '节点通了但接口超时仍会断连。' }, negCase: { title: '发透明报价缩短回复时间', desc: '因果单一，不强拆。' }, aiRule: '仅在文本确实混入双变量或显见替代原因时拆解，零模板复读。' }, en: { name: 'Falsifiability & Control', source: 'Popper (1934) · Mill (1843)', one: 'What proves you wrong—and are two causes tangled?', lead: 'Keep predictions disprovable and causes untangled.', triggers: ['Two independent causal steps bundled in one sentence'], exclusions: ['Clean 1-to-1 claims'], posCase: { title: 'Hosting a node AND curing LLM drops', desc: 'Timeouts can still break sessions.' }, negCase: { title: 'Quote sheet to cut reply time', desc: 'Clean single claim.' }, aiRule: 'Split variables only when genuinely tangled.' }, states: [{ key: 'bundled', tone: 'amber', zh: { label: '多因捆绑', caption: '一句话混了两个独立因果，到期易归错因。' }, en: { label: 'Tangled Causes', caption: 'Two independent claims bundled together.' } }, { key: 'clean', tone: 'green', zh: { label: '单因可验', caption: '单一动作直指可观察现实事实。' }, en: { label: 'Clean Test', caption: 'Single variable, clear observable fact.' } }] },
+        { id: 'goodhart', group: 'verify', tone: 'amber', zh: { name: '古德哈特定律', source: '查尔斯·古德哈特 (1975)', one: '警惕把文档齐、分类细等过程指标当成真实结果', lead: '当衡量指标变成目标本身时，它就不再是好指标。', triggers: ['把整理进度、分类层级、存够条数、表面客气当验收目标'], exclusions: ['直接锚定成交、故障率、检索耗时等终局事实不触发'], posCase: { title: '建四层分类知识库并投喂全部信息流', desc: '容易把存够条数当完成，却没验用时能否捞出来。' }, negCase: { title: '实测 30 秒内找到半年前资料', desc: '直击真实使用效用。' }, aiRule: '目标停留在中间产物时，点出它与终局效果的落差。' }, en: { name: "Goodhart's Law", source: 'Charles Goodhart (1975)', one: 'Beware mistaking neat process artifacts for real outcomes', lead: 'When a measure becomes a target, it ceases to be a good measure.', triggers: ['Tracking folder neatness, item counts, or polite replies as success'], exclusions: ['End-outcome metrics'], posCase: { title: '4-tier wiki with all notes fed in', desc: 'Count rises without proving fast retrieval.' }, negCase: { title: 'Finding a 6-month note in 30s', desc: 'Tests real utility.' }, aiRule: 'Point out the gap between intermediate proxy and end result.' }, states: [{ key: 'proxy', tone: 'amber', zh: { label: '虚指标', caption: '瞄准好看的中间产物，偏离真正想解决的结果。' }, en: { label: 'Proxy Metric', caption: 'Optimizing a tidy proxy over real utility.' } }, { key: 'aligned', tone: 'green', zh: { label: '对齐终局', caption: '验收标准直指最终效用。' }, en: { label: 'Outcome Aligned', caption: 'Anchored in real utility.' } }] },
+        { id: 'control-dichotomy', group: 'verify', tone: 'ink', zh: { name: '控制二分法', source: '爱比克泰德《手册》· 斯多葛学派', one: '拆清自己可控的动作，和完全取决于他人反应的不可控结果', lead: '分清掌握在自己手里的动作，和取决于他人配合、情绪与平台规则的结果。', triggers: ['社交、销售、职场推进中把他人配合写成自己动作的必然结果'], exclusions: ['纯个人单机执行任务不触发'], posCase: { title: '整理完绩效方案在新公司顺利推下去', desc: '整理在你手里，老板与业务配不配合不在你手里。' }, negCase: { title: '连续 7 天晨跑 3 公里', desc: '纯个人执行。' }, aiRule: '拆清可控动作边界与外部他人依赖点。' }, en: { name: 'Dichotomy of Control', source: 'Epictetus (Stoic Philosophy)', one: 'Separate your controllable action from others’ reactions', lead: 'Split what is up to you from what depends on other people.', triggers: ['Social or workplace claims assuming others’ buy-in'], exclusions: ['Solo execution tasks'], posCase: { title: 'Drafting and rolling out a KPI plan', desc: 'Drafting is yours; buy-in is not.' }, negCase: { title: 'Running 3 km daily', desc: 'Purely self-controlled.' }, aiRule: 'Separate controllable effort from external gates.' }, states: [{ key: 'ext-dep', tone: 'ink', zh: { label: '依赖他人', caption: '动作在自己手里，但结果关键阀门握在他人手中。' }, en: { label: 'External Gate', caption: 'Key outcome gate rests with others.' } }] },
+        { id: 'pre-mortem', group: 'bias', tone: 'amber', zh: { name: '事前验尸', source: '加里·克莱因 (2007) · 前瞻性后见之明', one: '假设到期这笔单已失败，倒推最可能断在哪个前提', lead: '假设到期那天已经判了失败，倒推最可能卡死在哪个具体环节。', triggers: ['高自信许诺、大比例量化预期（如蒸馏 60%）或宏大改造'], exclusions: ['已写清失败边界的克制小切口实验不触发'], posCase: { title: '用新 Agent 蒸馏 60% 日常工作', desc: '假设 7 天后失败，最可能死在核对返工比自己回更耗时。' }, negCase: { title: '拿 3 条低敏消息试跑 1 天', desc: '切口已足够克制。' }, aiRule: '遇到高自信或宏大许诺时，平实倒推最可能断裂的具体前提。' }, en: { name: 'Pre-mortem', source: 'Gary Klein (2007)', one: 'Assume failure at deadline and trace the likely breaking point', lead: 'Work backward from hypothetical failure to spot hidden weak links.', triggers: ['Bold promises or sweeping percentage claims'], exclusions: ['Tightly scoped small trials'], posCase: { title: 'Distill 60% of work via a new agent', desc: 'Likely breaks on verification overhead.' }, negCase: { title: 'Test 3 low-stakes messages for 1 day', desc: 'Already tightly scoped.' }, aiRule: 'Name the single assumption most likely to break by deadline.' }, states: [{ key: 'blindspot', tone: 'amber', zh: { label: '隐含断点', caption: '高自信叙事下藏着关键断点，假设已败更容易看清前提。' }, en: { label: 'Key Blindspot', caption: 'Working backward from failure reveals weak links.' } }] },
+        { id: 'second-order', group: 'bias', tone: 'mid', zh: { name: '二阶效应', source: '巴斯夏 (1850) · 霍华德·马克斯', one: '不止看第一步直接反应，多问一步对方会怎么反向出招', lead: '客户、同行与平台不是静止靶子，拿到你的动作后会反向调整策略。', triggers: ['面向外部博弈对手的透明报价、降价、公开对比或规则套利'], exclusions: ['纯个人闭环任务无外部对手盘，绝不触发'], posCase: { title: '给客户发全市透明报价清单', desc: '一阶拉信任，二阶可能被拿去最低价同行处压价。' }, negCase: { title: '在家搭本地工具', desc: '无外部博弈方。' }, aiRule: '存在明确外部博弈方时，补一句对方最可能的反向动作。' }, en: { name: 'Second-Order Effects', source: 'Bastiat (1850) · Howard Marks', one: 'How will the other side respond after your first move?', lead: 'Counterparties adapt—think one step past the immediate effect.', triggers: ['Quotes, price moves, public comparisons, or rule arbitrage'], exclusions: ['Solo local work'], posCase: { title: 'Transparent citywide quote sheet', desc: 'May be used to squeeze a cheaper competitor.' }, negCase: { title: 'Local utility setup', desc: 'No reactive counterparty.' }, aiRule: 'Note the most plausible counter-move when a counterparty exists.' }, states: [{ key: 'rebound', tone: 'mid', zh: { label: '二阶反噬', caption: '对手盘不是静止靶子，动作落地后可能触发反向策略。' }, en: { label: 'Counter-Move', caption: 'Counterparties may adapt against your move.' } }] },
+        { id: 'incentives', group: 'bias', stages: ['pre'], tone: 'red', zh: { name: '激励与委托代理', source: 'Jensen & Meckling (1976) · Skin in the Game', one: '看给你建议或合作的人，做错时他自己要不要承担代价', lead: '若做成他分红、做砸全由你兜底，行动前必须看清双方代价是否对齐。', triggers: ['外包委托、付费咨询/买课、合作分成或采纳利益相关方建议'], exclusions: ['完全由自己独立操作的账单不触发'], posCase: { title: '交固定服务费外包承诺包起量的代运营', desc: '对方稳拿服务费，起不起量风险全在你身上。' }, negCase: { title: '自己重新规划家庭每周采购清单', desc: '无第三方代理关系。' }, aiRule: '涉及第三方代办或建议采纳时，点明对方是否分担做错代价。' }, en: { name: 'Incentives & Skin in the Game', source: 'Jensen & Meckling (1976) · Taleb', one: 'Does the advisor or partner share the downside if wrong?', lead: 'Check whether the person advising or executing bears any failure cost.', triggers: ['Outsourcing, paid advice, agencies, or interested recommendations'], exclusions: ['Solo actions'], posCase: { title: 'Flat retainer agency promising viral growth', desc: 'They keep fees while you bear all failure risk.' }, negCase: { title: 'Reorganizing weekly household groceries', desc: 'No third-party agent.' }, aiRule: 'Highlight downside misalignment when relying on third parties.' }, states: [{ key: 'misaligned', tone: 'red', zh: { label: '激励错位', caption: '对方收益与你的风险未绑定，做错代价主要由你独自承担。' }, en: { label: 'Misaligned', caption: 'You absorb the downside while they keep upfront fees.' } }] },
+        { id: 'bayesian-updating', group: 'learn', stages: ['post'], tone: 'green', zh: { name: '贝叶斯更新', source: '托马斯·贝叶斯 (1763) · 概率论与理性信念修正法则', one: '拿到现实新证据后，诚实改写旧判断的概率，而不是为旧想法找借口', lead: '理性的标志不是从不看错，而是现实证据一出现，就按证据力度更新自己对世界的心智模型。', triggers: ['结账时现实反馈明显支持或推翻了当初预判，带来了清晰的认知修正'], exclusions: ['挂账事前不触发'], posCase: { title: '3 次游泳未缓肩痛却显著改善深睡，果断放弃办年卡并更新为助眠工具', desc: '用现实新证据诚实修正旧判断。' }, negCase: { title: '连投 10 份简历无面试却以理顺思路自判成功', desc: '用副产品遮蔽相反证据，未更新旧判断。' }, aiRule: '结账复盘阶段触发，区分认知更新与固守旧判。' }, en: { name: 'Bayesian Updating', source: 'Thomas Bayes (1763)', one: 'Revise prior beliefs in proportion to real new evidence.', lead: 'Update your mental model cleanly as soon as reality provides new evidence.', triggers: ['Settlement evidence clearly confirms or overturns the prior claim'], exclusions: ['Pre-action stage'], posCase: { title: '3 evening swims improved sleep but not shoulder pain—updated use case', desc: 'Clean revision from real evidence.' }, negCase: { title: '10 resumes yielded 1 interview yet marked a win for clarity', desc: 'Goalposts shifted instead of updating.' }, aiRule: 'Post-settlement only: tag updated vs anchored.' }, states: [{ key: 'updated', tone: 'green', zh: { label: '认知更新', caption: '直面现实新证据，诚实修正了旧判断。' }, en: { label: 'Belief Updated', caption: 'Honest revision from real evidence.' } }, { key: 'anchored', tone: 'amber', zh: { label: '固守旧判', caption: '面对相反证据仍换口径维持原判。' }, en: { label: 'Prior Anchored', caption: 'Goalposts shifted despite contrary evidence.' } }] },
+        { id: 'path-dependence', group: 'risk', stages: ['pre', 'post'], tone: 'amber', zh: { name: '路径依赖', source: '保罗·戴维 (1985) · 布莱恩·阿瑟 (1989)', one: '早期的一次选择是否会锁死后续的可选空间', lead: '早期绑定封闭生态、长期合约或赛道后，切换路线的成本会随时间滚雪球放大。', triggers: ['涉及长期生态绑定或高迁出成本的选型'], exclusions: ['随时可导出或退出的开放工具不触发'], posCase: { title: '把五年历史记录迁入不支持导出的封闭软件', desc: '后期迁出成本极高。' }, negCase: { title: '周末试用本地纯文本编辑器', desc: '零切换成本。' }, aiRule: '涉及长期锁定与高迁出成本时触发。' }, en: { name: 'Path Dependence', source: 'Paul David (1985) · W. Brian Arthur (1989)', one: 'Does an early choice lock out better options later?', lead: 'Early commitments compound switching costs over time.', triggers: ['High-switching-cost lock-in'], exclusions: ['Open portable trials'], posCase: { title: 'Moving 5 years of records into a closed tool', desc: 'Costly to escape later.' }, negCase: { title: 'Trying a local Markdown editor', desc: 'Zero lock-in.' }, aiRule: 'Trigger on lasting switching costs.' }, states: [{ key: 'locked-in', tone: 'amber', zh: { label: '路径锁死', caption: '后续切换成本会随时间放大。' }, en: { label: 'Locked In', caption: 'Switching costs compound over time.' } }, { key: 'flexible', tone: 'green', zh: { label: '路线灵活', caption: '退路保持开放，随时可切换。' }, en: { label: 'Flexible', caption: 'Exit paths stay open.' } }] },
+        { id: 'learning-curve', group: 'learn', stages: ['post'], tone: 'green', zh: { name: '学习曲线', source: '西奥多·赖特 (1936) · 经验曲线定律', one: '累计做得越多，单位时间与精力成本是否真的在下降', lead: '区分沉淀出可复用能力的经验复利，和下回仍需从头硬扛的原地重复。', triggers: ['结账后沉淀出可复用流程、脚本、模板或肌肉记忆'], exclusions: ['挂账事前或纯一次性消费不触发'], posCase: { title: '把每月手工核对做成自动模板，后续只需 5 分钟', desc: '单位成本大幅下降。' }, negCase: { title: '通宵手工复制粘贴未留模板', desc: '下次仍需同样耗时。' }, aiRule: '结账复盘阶段区分经验复利与原地重复。' }, en: { name: 'Learning Curve', source: 'Theodore Wright (1936)', one: 'Does unit effort truly drop as you repeat this action?', lead: 'Separates compounding leverage from one-off brute force.', triggers: ['Reusable skill or tooling lowers future unit cost'], exclusions: ['Pre-action or one-off purchases'], posCase: { title: 'Automated monthly check cutting 3 hours to 5 minutes', desc: 'Unit effort drops steeply.' }, negCase: { title: 'Manual all-nighter with nothing saved', desc: 'Future effort stays flat.' }, aiRule: 'Post-settlement: tag compounding vs flat.' }, states: [{ key: 'compounding', tone: 'green', zh: { label: '经验复利', caption: '沉淀出可复用能力或基建，下次单位成本明显下降。' }, en: { label: 'Compounding', caption: 'Reusable leverage lowers future unit cost.' } }, { key: 'flat', tone: 'mid', zh: { label: '原地重复', caption: '单次硬扛完成，未降低下次同类耗时。' }, en: { label: 'Flat Effort', caption: 'No reduction in future unit effort.' } }] },
+        { id: 'base-rate', group: 'env', stages: ['pre'], tone: 'amber', zh: { name: '基准率忽略', source: '卡尼曼 & 特沃斯基 (1973)', one: '只盯着自己这单的内部故事，忽略同类事情在现实里的历史成功率', lead: '做预判时别跳过同类历史成功率这一外部视角。', triggers: ['低成功率领域给出极高预期'], exclusions: ['已有个人历史基准的常规事'], posCase: { title: '零粉丝首篇长文预期一周带来 20 个付费咨询', desc: '忽略冷启动基准率。' }, negCase: { title: '按历史转化率定测试目标', desc: '锚定外部视角。' }, aiRule: '挂账事前忽略同类成功率基准时触发。' }, en: { name: 'Base Rate Neglect', source: 'Kahneman & Tversky (1973)', one: 'Ignoring historical odds in favor of your inside story.', lead: 'Check the outside view before locking expectations.', triggers: ['High confidence in low-base-rate arenas'], exclusions: ['Routine tasks with personal data'], posCase: { title: 'Expecting 20 paid leads from first cold post', desc: 'Ignores base rates.' }, negCase: { title: 'Using past conversion rate to set target', desc: 'Outside view.' }, aiRule: 'Trigger pre-action when base rates are ignored.' }, states: [{ key: 'ignored', tone: 'amber', zh: { label: '忽略基准', caption: '偏重自身内部叙事，未用同类现实成功率校准预期。' }, en: { label: 'Base Ignored', caption: 'Leans on inside story over base rates.' } }] },
+        { id: 'naval-leverage', group: 'cost', stages: ['pre', 'post'], tone: 'green', zh: { name: '纳瓦尔杠杆', source: '纳瓦尔·拉维坎特 (2018)', one: '看投入与产出是否脱钩：线性换工时，还是借代码/媒体实现零边际复制', lead: '区分线性工时交换与无需许可的零边际复制杠杆。', triggers: ['把人工交付沉淀为可复用代码、工具或公开内容'], exclusions: ['普通日常琐事不触发'], posCase: { title: '把报价流程做成公开网页工具复用', desc: '产出与工时脱钩。' }, negCase: { title: '纯手工排版私活做完清零', desc: '线性换时。' }, aiRule: '涉及线性工时 vs 零边际复制放大时触发。' }, en: { name: 'Naval Leverage', source: 'Naval Ravikant (2018)', one: 'Whether output decouples from hours via code/media.', lead: 'Separates linear time trades from permissionless leverage.', triggers: ['Turning manual work into reusable code or media'], exclusions: ['Routine errands'], posCase: { title: 'Turning recurring manual work into a script', desc: 'Zero marginal replication.' }, negCase: { title: 'One-off manual formatting', desc: 'Linear time.' }, aiRule: 'Trigger when linear vs permissionless leverage is salient.' }, states: [{ key: 'permissionless', tone: 'green', zh: { label: '无许可杠杆', caption: '借代码、媒体或可复用系统让产出与工时脱钩。' }, en: { label: 'Code/Media', caption: 'Output decouples from hours.' } }, { key: 'linear', tone: 'mid', zh: { label: '线性换时', caption: '产出直接绑定单次工时。' }, en: { label: 'Linear Time', caption: 'Output coupled to hours spent.' } }] },
+        { id: 'outcome-bias', group: 'learn', stages: ['post'], tone: 'amber', zh: { name: '结果偏误', source: 'Baron & Hershey (1988) · 安妮·杜克 (2018)', one: '结账时把单次运气当成决策水平：好结果掩盖烂决策，或坏运气否定好方法', lead: '把决策过程质量与单次结果运气拆开看。', triggers: ['靠运气蒙对却归功于眼光，或因意外否定好纪律'], exclusions: ['挂账事前不触发'], posCase: { title: '未做尽调跟风赚钱自评眼光精准', desc: '以成败论。' }, negCase: { title: '严格小预算测试未成仍保留方法换标的', desc: '区分运气。' }, aiRule: '结账复盘区分以成败论与区分运气。' }, en: { name: 'Outcome Bias', source: 'Baron & Hershey (1988) · Annie Duke', one: 'Equating single-run luck with decision quality.', lead: 'Separate decision quality from luck at settlement.', triggers: ['Crediting lucky windfalls to skill'], exclusions: ['Pre-action stage'], posCase: { title: 'Lucky unresearched bet rated as skill', desc: 'Resulting.' }, negCase: { title: 'Kept sound process after a capped miss', desc: 'Luck split.' }, aiRule: 'Post-settlement: tag resulting vs separated.' }, states: [{ key: 'resulting', tone: 'amber', zh: { label: '以成败论', caption: '把单次运气直接等同于决策质量。' }, en: { label: 'Resulting', caption: 'Equates single outcome with decision quality.' } }, { key: 'separated', tone: 'green', zh: { label: '区分运气', caption: '把决策质量与单次运气拆开看。' }, en: { label: 'Luck Split', caption: 'Separates process quality from luck.' } }] },
+        { id: 'map-territory', group: 'other', stages: ['pre', 'post'], tone: 'amber', zh: { name: '地图不是疆域', source: '阿尔弗雷德·柯日布斯基 (1931)', one: '别把语言里的逻辑自洽、计划书或他人评价，当成真实世界本身', lead: '地图与疆域撞车时，该改的是地图而不是抱怨现实。', triggers: ['靠纸面自洽断言现实成立，或事后怪市场不懂'], exclusions: ['已直面一线真实反馈的实验不触发'], posCase: { title: '闭门写 30 页计划书未访谈真实买家，无人问津怪市场', desc: '以图代境。' }, negCase: { title: '发极简原型收冷淡反馈后立刻砍功能', desc: '以境校图。' }, aiRule: '把纸面推演当现实或护着旧理论否定一线反馈时触发。' }, en: { name: 'Map vs. Territory', source: 'Alfred Korzybski (1931)', one: 'Never mistake a coherent plan for reality itself.', lead: 'When map and reality collide, update the map.', triggers: ['Paper logic substituted for real feedback'], exclusions: ['Direct real-world trials'], posCase: { title: '30-page plan without talking to buyers', desc: 'Map trap.' }, negCase: { title: 'Cut features after 5 cold user replies', desc: 'Territory check.' }, aiRule: 'Trigger when verbal coherence substitutes for reality.' }, states: [{ key: 'map-trap', tone: 'amber', zh: { label: '以图代境', caption: '把纸面逻辑当成现实本身，或拿旧地图否定真实反馈。' }, en: { label: 'Map Trap', caption: 'Mistakes verbal coherence for reality.' } }] },
+        { id: 'speech-act', group: 'other', stages: ['pre', 'post'], tone: 'amber', zh: { name: '言语行为', source: 'J.L. 奥斯汀 (1962) · 概念偷换与移动球门', one: '拆穿两种语言伪装：事前把表态当行动，事后靠偷换定义移动球门', lead: '语言立下契约，事前防宣誓代行，事后防改口自判成功。', triggers: ['事前停留在立 flag，或事后偷换原定标准自判成功'], exclusions: ['动作具体且前后标准一致不触发'], posCase: { title: '预判卖 10 份只卖 1 份却自评收获思考算对了', desc: '移动球门。' }, negCase: { title: '未达 10 份干脆判错并记录定价问题', desc: '契约一致。' }, aiRule: '事前标表态代行，事后标移动球门。' }, en: { name: 'Speech Act & Goalposts', source: 'J.L. Austin (1962)', one: 'Mistaking vows for action or shifting definitions after a miss.', lead: 'Keep verbal contracts concrete before and honest after.', triggers: ['Vague vows pre-action or redefined success post-action'], exclusions: ['Concrete consistent criteria'], posCase: { title: 'Predicted 10 sales, got 1, claimed win for clarity', desc: 'Moved goalposts.' }, negCase: { title: 'Missed 10 sales, marked miss honestly', desc: 'Consistent contract.' }, aiRule: 'Pre: vow-as-action; post: moved-goalposts.' }, states: [{ key: 'vow-as-action', tone: 'amber', zh: { label: '表态代行', caption: '把宣誓或立 flag 当成了真实行动。' }, en: { label: 'Vow as Act', caption: 'Treats declarations as execution.' } }, { key: 'moved-goalposts', tone: 'amber', zh: { label: '移动球门', caption: '事后偷换原定标准把未达标改口成成功。' }, en: { label: 'Goalpost Shift', caption: 'Redefines success to mask a miss.' } }] },
+      ],
+    }
+    let liveModelsCatalog = FALLBACK_MODELS
+
+    const modelStateLabel = (m, lang = 'zh') => {
+      if (!m) return ''
+      const pool = (liveModelsCatalog && liveModelsCatalog.models) || FALLBACK_MODELS.models || []
+      const def = pool.find(x => x.id === m.id) || (FALLBACK_MODELS.models || []).find(x => x.id === m.id)
+      const st = def && (def.states || []).find(s => s.key === m.state)
+      if (st) {
+        const loc = lang === 'en' ? (st.en && st.en.label) : (st.zh && st.zh.label)
+        if (loc) return loc
+      }
+      return lang === 'en' ? (m.labelEn || m.labelZh || m.id) : (m.labelZh || m.id)
+    }
+
+    const billsForModel = (bills, modelId) => {
+      const list = (bills || []).filter(b => b.status !== 'void' && ((b.evaluation && b.evaluation.evalStatus === 'valid') || b.reconcile))
+      if (modelId === 'decision-quad') return list
+      return list.filter(b => {
+        const ev = b.evaluation || {}
+        const rc = b.reconcile || {}
+        const hitRc = Array.isArray(rc.models) && rc.models.some(x => x && x.id === modelId)
+        if (hitRc) return true
+        if (Array.isArray(ev.models)) return ev.models.some(x => x && x.id === modelId)
+        if (modelId === 'fragility') return Boolean(ev.fragility)
+        if (modelId === 'fat-tail') return Boolean(ev.domain && ev.domain !== '薄尾')
+        return false
+      })
+    }
+
+    const matchStageGroup = (m, gKey) => {
+      if (Array.isArray(m.stages) && (gKey === 'pre' || gKey === 'post')) return m.stages.includes(gKey)
+      return m.group === gKey
+    }
+
+    function ModelsScreen({ catalog, bills, lang, activeGroup, onGroupChange, onOpenModel }) {
+      const en = lang === 'en'
+      const groups = catalog.groups || []
+      const bases = Array.isArray(catalog.bases) && catalog.bases.length ? catalog.bases : (catalog.base ? [catalog.base] : [])
+      const models = catalog.models || []
+      const totalCnt = bases.length + models.length
+      const groupsToShow = activeGroup === 'all' ? groups : groups.filter(g => g.key === activeGroup)
+      const chev = h('svg', { width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', style: { color: 'var(--dim)' } },
+        h('path', { d: 'M6 3.5L10.5 8L6 12.5', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' }))
+
+      return h('div', null,
+        h('div', { className: 'cb-mdl-pills' },
           h('button', {
-            key: k, type: 'button',
-            className: 'cb-qcard ' + tone + (filterKey === k ? ' active' : ''),
-            onClick: () => onFilterChange(filterKey === k ? null : k),
-          },
-          h('div', null,
-            h('div', { className: 't' }, title),
-            h('div', { className: 's' }, sub)),
-          h('div', null,
-            h('div', { className: 'n cb-mono' }, pct(groups[k].length) + '%'),
-            h('div', { className: 'c cb-mono' }, cntTxt(groups[k].length)))))),
+            type: 'button',
+            className: 'cb-mdl-pill' + (activeGroup === 'all' ? ' on' : ''),
+            onClick: () => onGroupChange('all'),
+          }, `${tr(lang, 'modelsAll')} ${totalCnt}`),
+          groups.map(g => {
+            const cnt = models.filter(m => matchStageGroup(m, g.key)).length
+            return h('button', {
+              key: g.key,
+              type: 'button',
+              className: 'cb-mdl-pill' + (activeGroup === g.key ? ' on' : ''),
+              onClick: () => onGroupChange(g.key),
+            }, `${en ? g.en : g.zh} ${cnt}`)
+          })),
 
-        h('div', { className: 'cb-insight' }, h('b', null, tr(lang, 'healthLbl')), insight),
+        activeGroup === 'all' && bases.length ? h(React.Fragment, null,
+          h('div', { className: 'cb-mdl-sec' },
+            h('span', null, tr(lang, 'baseModelSec')),
+            h('span', { className: 'cb-mono' }, String(bases.length))),
+          bases.map((bItem, bIdx) => {
+            const bText = bItem && (bItem[lang] || bItem.zh)
+            if (!bText) return null
+            const defaultState = 'cu'
+            return h('button', {
+              key: bItem.id,
+              type: 'button',
+              className: 'cb-mdl-base',
+              style: bIdx < bases.length - 1 ? { marginBottom: '10px' } : undefined,
+              onClick: () => onOpenModel(bItem.id),
+            },
+              h('div', { className: 'cb-mdl-base-ico' }, h(ModelGlyph, { id: bItem.id, stateKey: defaultState, tone: 'green' })),
+              h('div', { className: 'cb-mdl-base-main' },
+                h('div', { className: 'cb-mdl-base-top' },
+                  h('span', { className: 'cb-mdl-base-name' }, bText.name),
+                  bText.tag ? h('span', { className: 'cb-mdl-base-tag' }, bText.tag) : null),
+                h('div', { className: 'cb-mdl-base-desc' }, bText.one)))
+          })) : null,
 
-        filtered ? h('div', { style: { marginTop: '18px' } },
-          h('div', { className: 'cb-step-head', style: { marginBottom: '8px' } },
-            h('span', { className: 'cb-steptitle', style: { fontSize: '12.5px' } }, `${tr(lang, 'filterRes')} · ${cntTxt(filtered.length)}`),
-            h('button', { type: 'button', className: 'cb-back', style: { marginLeft: 'auto', fontSize: '11.5px' }, onClick: () => onFilterChange(null) }, tr(lang, 'clearFilter'))),
-          filtered.length
-            ? h('div', { className: 'cb-list' }, filtered.map(b => h(BillRow, { key: b.id, bill: b, density, lang, onOpen })))
-            : h('div', { className: 'cb-empty' }, tr(lang, 'emptyBills'))) : null)
+        groupsToShow.map(g => {
+          const items = models.filter(m => matchStageGroup(m, g.key))
+          if (!items.length) return null
+          return h('div', { key: g.key, className: 'cb-mdl-grp' },
+            h('div', { className: 'cb-mdl-sec' },
+              h('span', null, en ? g.en : g.zh),
+              h('span', { className: 'cb-mono' }, items.length)),
+            h('div', { className: 'cb-mdl-list' },
+              items.map(m => {
+                const txt = m[lang] || m.zh
+                const hits = billsForModel(bills, m.id).length
+                const st0 = (m.states && m.states[0]) || {}
+                return h('button', {
+                  key: `${g.key}-${m.id}`,
+                  type: 'button',
+                  className: 'cb-mdl-row',
+                  onClick: () => onOpenModel(m.id),
+                },
+                  h('span', { className: 'cb-mdl-ico' }, h(ModelGlyph, { id: m.id, stateKey: st0.key, tone: m.tone })),
+                  h('span', { className: 'cb-mdl-main' },
+                    h('div', { className: 'cb-mdl-name' }, txt.name),
+                    h('div', { className: 'cb-mdl-one' }, txt.one)),
+                  h('span', { className: 'cb-mdl-r' },
+                    hits > 0 ? h('span', { className: 'cb-mdl-hit cb-mono' }, hits) : null,
+                    chev))
+              })))
+        }))
+    }
+
+    function ModelDetailScreen({ catalog, modelId, bills, lang, backLabel, onBack, onOpenBill }) {
+      const en = lang === 'en'
+      const bases = Array.isArray(catalog.bases) && catalog.bases.length ? catalog.bases : (catalog.base ? [catalog.base] : [])
+      const baseHit = bases.find(b => b && b.id === modelId) || null
+      const isBase = Boolean(baseHit)
+      const item = baseHit || (catalog.models || []).find(m => m.id === modelId)
+      const [stIdx, setStIdx] = useState(0)
+      const [showRule, setShowRule] = useState(false)
+
+      useEffect(() => { setStIdx(0); setShowRule(false) }, [modelId])
+
+      if (!item) return null
+      const txt = item[lang] || item.zh
+      const states = Array.isArray(item.states) ? item.states : []
+      const st = states[stIdx] || states[0] || { key: '', tone: item.tone || 'ink', zh: { label: txt.name, caption: '' }, en: { label: txt.name, caption: '' } }
+      const stTxt = st[lang] || st.zh || {}
+      const grp = (catalog.groups || []).find(g => g.key === item.group)
+      const grpLabel = isBase
+        ? tr(lang, 'baseModelSec')
+        : (grp ? (en ? grp.en : grp.zh) : '')
+      const stgs = Array.isArray(item.stages) ? item.stages : []
+      const stageBadge = isBase
+        ? tr(lang, 'stageBothShort')
+        : (stgs.includes('pre') && stgs.includes('post')
+          ? tr(lang, 'stageBothShort')
+          : stgs.includes('post')
+            ? tr(lang, 'stagePostShort')
+            : stgs.includes('pre')
+              ? tr(lang, 'stagePreShort')
+              : '')
+      const matched = billsForModel(bills, item.id).slice(0, 12)
+
+      const hitStateOf = b => {
+        const rc = b.reconcile || {}
+        const ev = b.evaluation || {}
+        if (item.id === 'decision-quad') {
+          const coord = typeof rc.inputControllable === 'boolean'
+            ? { inputControllable: rc.inputControllable, resultPredictable: rc.resultPredictable === true }
+            : ev
+          if (typeof coord.inputControllable !== 'boolean') return null
+          const q = quadMetaOf(coord)
+          const qSt = (item.states || []).find(x => x.key === q.key)
+          const lbl = qSt ? ((qSt[lang] || qSt.zh || {}).label || '') : ''
+          return lbl ? { label: lbl, tone: qSt.tone || 'ink' } : null
+        }
+        const fromRc = Array.isArray(rc.models) ? rc.models.find(x => x && x.id === item.id) : null
+        const fromEv = Array.isArray(ev.models) ? ev.models.find(x => x && x.id === item.id) : null
+        const hit = fromRc || fromEv
+        if (hit) return { label: modelStateLabel(hit, lang), tone: hit.tone || 'ink' }
+        if (item.id === 'fragility' && ev.fragility) {
+          const t = ev.fragility === '反脆弱' ? 'green' : ev.fragility === '脆弱' ? 'red' : 'ink'
+          return { label: fragLabel(lang, ev.fragility), tone: t }
+        }
+        if (item.id === 'fat-tail' && ev.domain) {
+          const t = ev.domain === '右肥尾' ? 'green' : (ev.domain === '左肥尾' || ev.domain === '双侧肥尾') ? 'red' : 'ink'
+          return { label: domainLabel(lang, ev.domain), tone: t }
+        }
+        return null
+      }
+
+      const stTag = b => {
+        if (b.status === 'open') return [tr(lang, 'open'), 'var(--amberBg)', 'var(--amberInk)']
+        if (b.status === 'skipped') return [tr(lang, 'skipped'), 'var(--fill2)', 'var(--mid)']
+        if (b.verdict === 'win') return [tr(lang, 'win'), 'var(--greenBg)', 'var(--green)']
+        return [tr(lang, 'lose'), 'var(--redBg)', 'var(--red)']
+      }
+
+      return h('div', null,
+        h('div', { style: { marginBottom: '12px' } },
+          h('button', { type: 'button', className: 'cb-back', onClick: onBack }, backLabel || tr(lang, 'backModels'))),
+        h('article', { className: 'cb-mdl-card' },
+          h('div', { className: 'cb-mdl-stage' },
+            h('div', { className: 'cb-mdl-stage-top' },
+              h('span', { className: 'cb-mdl-bk' }, tr(lang, 'stageLbl')),
+              states.length > 1 ? h('div', { className: 'cb-mdl-seg' },
+                states.map((s, i) => h('button', {
+                  key: s.key,
+                  type: 'button',
+                  className: 'cb-mdl-segb' + (i === stIdx ? ' on' : ''),
+                  onClick: () => setStIdx(i),
+                }, ((s[lang] || s.zh) || {}).label))) : null),
+            h('div', { className: 'cb-mdl-vis' },
+              h(ModelStageArt, { id: item.id, stateKey: st.key, tone: st.tone }),
+              h('div', { className: 'cb-mdl-chip', style: { color: toneVar(st.tone) } },
+                h(ModelGlyph, { id: item.id, stateKey: st.key, tone: st.tone }),
+                h('span', null, stTxt.label)),
+              stTxt.caption ? h('div', { className: 'cb-mdl-cap' }, stTxt.caption) : null)),
+
+          h('div', { className: 'cb-mdl-body' },
+            h('div', null,
+              h('div', { className: 'cb-mdl-meta' },
+                grpLabel ? h('span', { className: 'cb-mdl-mtag' }, grpLabel) : null,
+                stageBadge ? h('span', { className: 'cb-mdl-mtag' }, stageBadge) : null,
+                txt.source ? h('span', null, txt.source) : null),
+              h('h1', { className: 'cb-mdl-title' }, txt.name),
+              h('p', { className: 'cb-mdl-lead' }, txt.lead)),
+
+            Array.isArray(txt.triggers) && txt.triggers.length ? h('div', { className: 'cb-mdl-box' },
+              h('div', { className: 'cb-mdl-bk' }, h('span', { className: 'cb-mdl-dot g' }), tr(lang, 'whenTrigger')),
+              h('ul', { className: 'cb-mdl-ul' }, txt.triggers.map((s, i) => h('li', { key: i }, s)))) : null,
+
+            Array.isArray(txt.exclusions) && txt.exclusions.length ? h('div', { className: 'cb-mdl-box alt' },
+              h('div', { className: 'cb-mdl-bk' }, h('span', { className: 'cb-mdl-dot r' }), tr(lang, 'whenExclude')),
+              h('ul', { className: 'cb-mdl-ul' }, txt.exclusions.map((s, i) => h('li', { key: i }, s)))) : null,
+
+            (txt.posCase || txt.negCase) ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+              h('div', { className: 'cb-mdl-bk' }, tr(lang, 'casesSec')),
+              txt.posCase ? h('div', { className: 'cb-mdl-case' },
+                h('span', { className: 'cb-mdl-ctag pos' }, tr(lang, 'posCaseTag')),
+                h('div', { className: 'cb-mdl-cq' }, txt.posCase.title),
+                h('div', { className: 'cb-mdl-ca' }, txt.posCase.desc)) : null,
+              txt.negCase ? h('div', { className: 'cb-mdl-case' },
+                h('span', { className: 'cb-mdl-ctag neg' }, tr(lang, 'negCaseTag')),
+                h('div', { className: 'cb-mdl-cq' }, txt.negCase.title),
+                h('div', { className: 'cb-mdl-ca' }, txt.negCase.desc)) : null) : null,
+
+            h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+              h('div', { className: 'cb-mdl-bk' }, `${tr(lang, 'matchedBills')} (${matched.length})`),
+              matched.length ? matched.map(b => {
+                const [lbl, bgc, col] = stTag(b)
+                const hs = hitStateOf(b)
+                return h('button', {
+                  key: b.id,
+                  type: 'button',
+                  className: 'cb-mdl-brow',
+                  onClick: () => onOpenBill(b.id),
+                },
+                  h('span', { className: 'cb-mdl-brow-l' },
+                    h('span', { className: 'cb-mono', style: { fontSize: '11px', color: 'var(--dim)', flex: 'none' } }, '#BG-' + codeOf(b)),
+                    h('span', { className: 'cb-mdl-btxt' }, b.claim)),
+                  h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px', flex: 'none' } },
+                    hs ? h('span', { style: { fontSize: '11px', fontWeight: 500, color: toneVar(hs.tone) } }, hs.label) : null,
+                    h('span', { style: { fontSize: '11px', padding: '1px 8px', borderRadius: '9999px', background: bgc, color: col } }, lbl)))
+              }) : h('div', { style: { fontSize: '12px', color: 'var(--dim)', padding: '6px 2px' } }, tr(lang, 'emptyMatched'))),
+
+            txt.aiRule ? h('div', null,
+              h('button', {
+                type: 'button',
+                className: 'cb-mdl-fold',
+                onClick: () => setShowRule(v => !v),
+              },
+                h('span', null, tr(lang, 'aiRuleToggle')),
+                h('span', null, showRule ? tr(lang, 'collapse') : tr(lang, 'expand'))),
+              showRule ? h('div', { className: 'cb-mdl-fold-body' }, txt.aiRule) : null) : null)))
     }
 
     /* =========================================================================
@@ -2410,12 +4557,13 @@ window.__ModuleLoader__.load({
       const [view, setView] = useState({ k: 'list' })
       const [sortMode, setSortMode] = useState('status')
       const [reviewFilter, setReviewFilter] = useState(null)
+      const [modelsCatalog, setModelsCatalog] = useState(FALLBACK_MODELS)
+      const [modelGroup, setModelGroup] = useState('all')
       const [formKey, setFormKey] = useState(0)
       const [draft, setDraft] = useState(null)
       const [evalState, setEvalState] = useState(null)
       const [drawerOpen, setDrawerOpen] = useState(false)
       const [tick, setTick] = useState(0)
-      const skipTried = useRef(new Set())
       const saveTimer = useRef(null)
       const hydratedRef = useRef(false)
       const evalReqId = useRef(0)
@@ -2505,6 +4653,25 @@ window.__ModuleLoader__.load({
         return () => { alive = false }
       }, [backup])
 
+      // 启动时拉取单一真相决策模型库（skills/models.json），未重启后端时无缝保留本地兜底
+      useEffect(() => {
+        let alive = true
+        apiGet('/cognitive-bill-api/models').then(r => {
+          if (alive && r && r.ok && Array.isArray(r.models) && r.models.length > 0) {
+            const nextCat = {
+              version: r.version || 1,
+              groups: r.groups || FALLBACK_MODELS.groups,
+              base: r.base || FALLBACK_MODELS.base,
+              bases: Array.isArray(r.bases) && r.bases.length ? r.bases : (r.base ? [r.base] : [FALLBACK_MODELS.base]),
+              models: r.models,
+            }
+            liveModelsCatalog = nextCat
+            setModelsCatalog(nextCat)
+          }
+        }).catch(() => {})
+        return () => { alive = false }
+      }, [])
+
       // 切换视图时滚动回顶部
       useEffect(() => {
         if (rootRef.current) rootRef.current.scrollTop = 0
@@ -2531,54 +4698,160 @@ window.__ModuleLoader__.load({
           return next
         })
         api('/cognitive-bill-api/delete-files', { billId }).catch(() => {})
-        setView({ k: from === 'review' ? 'review' : 'list' })
+        setView({ k: from === 'review' ? 'review' : from === 'model' ? 'models' : 'list' })
       }, [backup])
 
       const requestAudit = useCallback((b, initialPatch) => {
-        patchBill(b.id, { ...(initialPatch || {}), auditPending: true, auditFailed: false, auditError: '', pendingAt: Date.now() })
+        patchBill(b.id, {
+          ...(initialPatch || {}),
+          auditPending: true, auditFailed: false, auditError: '',
+          auditDraft: '', auditPhase: 'read', pendingAt: Date.now(),
+        })
         const st = b.settle || {}
-        api('/cognitive-bill-api/skill-b', {
+        const payload = {
+          billId: b.id,
           claim: b.claim,
           stake: b.stake,
           evaluation: b.evaluation || null,
           verdict: b.verdict || null,
           lang,
+          includeEvidence: prefs.evidenceImages === true,
           settle: { text: st.text || '', links: st.links || [], files: st.files || [] },
-        }).then(r => {
-          if (r && r.ok && r.reconcile) patchBill(b.id, { reconcile: r.reconcile, auditPending: false, auditFailed: false, auditError: '' })
-          else patchBill(b.id, { auditPending: false, auditFailed: true, auditError: (r && r.error) || '' })
-        }).catch(e => patchBill(b.id, { auditPending: false, auditFailed: true, auditError: String((e && e.message) || e) }))
+        }
+        let draft = ''
+        let lastFlush = 0
+        let finished = false
+        const flush = force => {
+          const now = Date.now()
+          if (!force && now - lastFlush < 80) return
+          lastFlush = now
+          patchBill(b.id, { auditDraft: draft })
+        }
+        const ok = reconcile => {
+          if (finished) return
+          finished = true
+          patchBill(b.id, {
+            reconcile, auditPending: false, auditFailed: false,
+            auditError: '', auditDraft: '', auditPhase: '',
+          })
+        }
+        const fail = msg => {
+          if (finished) return
+          finished = true
+          patchBill(b.id, {
+            auditPending: false, auditFailed: true,
+            auditError: String(msg || ''), auditDraft: '', auditPhase: '',
+          })
+        }
+        const plain = () => {
+          api('/cognitive-bill-api/skill-b', payload).then(r => {
+            if (r && r.ok && r.reconcile) ok(r.reconcile)
+            else fail((r && r.error) || '')
+          }).catch(e => fail(String((e && e.message) || e)))
+        }
+        let gotDelta = false
+        apiStream('/cognitive-bill-api/skill-b', payload, (ev, p) => {
+          if (ev === 'phase') patchBill(b.id, { auditPhase: p.phase || '' })
+          else if (ev === 'delta') {
+            gotDelta = true
+            draft += String(p.text || '')
+            flush(false)
+          } else if (ev === 'done' && p.reconcile) {
+            draft = ''
+            ok(p.reconcile)
+          } else if (ev === 'error') {
+            fail(p.error || '')
+          }
+        }).catch(() => {
+          // 流式不可用且尚未产生任何增量时，退回一次性请求
+          if (!finished && !gotDelta) plain()
+          else if (!finished) fail('stream-interrupted')
+        }).then(() => {
+          // 流正常结束但没收到 done（例如后端返回了普通 JSON）
+          if (finished) return
+          if (!gotDelta) plain()
+          else fail('stream-incomplete')
+        })
       }, [patchBill, lang])
 
-      const runSkip = useCallback(bill => {
+      const retryAnchor = useCallback((bill, isReeval = true) => {
         patchBill(bill.id, {
-          status: 'skipped', skipPending: true, skipFailed: false, skipError: '', pendingAt: Date.now(),
-          skipAudit: { reasons: [], at: Date.now() },
+          anchorPending: true, anchorFailed: false, anchorError: '',
+          anchorDraft: '', anchorPhase: 'gate', pendingAt: Date.now(),
         })
-        const plannedDays = (bill.stake && Number(bill.stake.days))
-          || Math.max(1, Math.round(((bill.dueAt || Date.now()) - (bill.createdAt || Date.now())) / 86400000))
-        api('/cognitive-bill-api/skill-c', {
+        const payload = {
           claim: bill.claim,
           stake: bill.stake,
-          evaluation: bill.evaluation || null,
-          days: plannedDays,
+          frontControllable: stakesJudge(bill.stake).ok,
           lang,
-        }).then(r => {
-          patchBill(bill.id, r && r.ok && r.skipAudit
-            ? { skipAudit: { ...r.skipAudit, at: Date.now() }, skipPending: false, skipFailed: false, skipError: '' }
-            : { skipPending: false, skipFailed: true, skipError: (r && r.error) || '' })
-        }).catch(e => patchBill(bill.id, { skipPending: false, skipFailed: true, skipError: String((e && e.message) || e) }))
-      }, [patchBill, lang])
+          reeval: isReeval,
+        }
+        let draft = ''
+        let lastFlush = 0
+        let finished = false
+        const flush = force => {
+          const now = Date.now()
+          if (!force && now - lastFlush < 80) return
+          lastFlush = now
+          patchBill(bill.id, { anchorDraft: draft })
+        }
+        const done = ev => {
+          if (finished) return
+          finished = true
+          if (ev && ev.evalStatus === 'valid') {
+            patchBill(bill.id, {
+              evaluation: ev, anchorPending: false, anchorFailed: false, anchorError: '',
+              anchorDraft: '', anchorPhase: '',
+            })
+          } else {
+            patchBill(bill.id, {
+              evaluation: ev || null, anchorPending: false, anchorFailed: true,
+              anchorError: 'gate-blocked', anchorDraft: '', anchorPhase: '',
+            })
+          }
+        }
+        const fail = msg => {
+          if (finished) return
+          finished = true
+          patchBill(bill.id, {
+            anchorPending: false, anchorFailed: true,
+            anchorError: String(msg || ''), anchorDraft: '', anchorPhase: '',
+          })
+        }
+        const plain = () => {
+          api('/cognitive-bill-api/skill-a', payload).then(r => {
+            if (r && r.ok && r.evaluation) done(r.evaluation)
+            else fail((r && r.error) || 'unparsed')
+          }).catch(e => fail(String((e && e.message) || e)))
+        }
+        let gotDelta = false
+        apiStream('/cognitive-bill-api/skill-a', payload, (ev, p) => {
+          if (ev === 'phase') patchBill(bill.id, { anchorPhase: p.phase || '' })
+          else if (ev === 'delta') {
+            gotDelta = true
+            draft += String(p.text || '')
+            flush(false)
+          } else if (ev === 'done' && p.evaluation) {
+            draft = ''
+            done(p.evaluation)
+          } else if (ev === 'error') {
+            fail(p.error || '')
+          }
+        }).catch(() => {
+          if (!finished && !gotDelta) plain()
+          else if (!finished) fail('stream-interrupted')
+        }).then(() => {
+          if (finished) return
+          if (!gotDelta) plain()
+          else fail('stream-incomplete')
+        })
+      }, [patchBill, lang, prefs.evidenceImages])
 
-      const retryAnchor = useCallback(bill => {
-        patchBill(bill.id, { anchorPending: true, anchorFailed: false, anchorError: '', pendingAt: Date.now() })
-        api('/cognitive-bill-api/skill-a', {
-          claim: bill.claim, stake: bill.stake, frontControllable: stakesJudge(bill.stake).ok, lang,
-        }).then(r => {
-          if (r && r.ok && r.evaluation) patchBill(bill.id, { evaluation: r.evaluation, anchorPending: false, anchorFailed: false, anchorError: '' })
-          else patchBill(bill.id, { anchorPending: false, anchorFailed: true, anchorError: (r && r.error) || '' })
-        }).catch(e => patchBill(bill.id, { anchorPending: false, anchorFailed: true, anchorError: String((e && e.message) || e) }))
-      }, [patchBill, lang])
+      const reInsightBill = useCallback((bill, opts) => {
+        if (!bill) return
+        if (opts && opts.anchor) retryAnchor(bill, true)
+        if (opts && opts.audit && bill.settle) requestAudit(bill)
+      }, [retryAnchor, requestAudit])
 
       const commitBill = useCallback((d, ev) => {
         const now = Date.now()
@@ -2588,9 +4861,11 @@ window.__ModuleLoader__.load({
           : null
         setDb(cur => {
           const nextNo = (cur.meta.seq || 0) + 1
+          const code = nextDayCode(now, cur.bills)
           const bill = {
             id: billId,
             no: nextNo,
+            code,
             claim: d.claim,
             stake: d.stake,
             evaluation: ev || null,
@@ -2598,7 +4873,7 @@ window.__ModuleLoader__.load({
             status: 'open',
             createdAt: now,
             dueAt,
-            settle: null, reconcile: null, skipAudit: null, verdict: null,
+            settle: null, reconcile: null, verdict: null,
           }
           const next = { ...cur, bills: [bill, ...cur.bills], meta: { ...cur.meta, seq: nextNo } }
           save(next)
@@ -2612,7 +4887,16 @@ window.__ModuleLoader__.load({
         evalReqId.current += 1
       }, [])
 
+      const aiEnabled = prefs.aiEnabled !== false
+
       const startEvaluate = d => {
+        if (!aiEnabled) {
+          const billId = commitBill(d, null)
+          setDraft(null)
+          setEvalState(null)
+          setView({ k: 'bill', id: billId, from: 'list' })
+          return
+        }
         const reqId = ++evalReqId.current
         setDraft(d)
         setEvalState({ status: 'loading' })
@@ -2658,17 +4942,17 @@ window.__ModuleLoader__.load({
 
       const settleBill = (bill, payload) => {
         const settleData = { text: payload.text, links: payload.links, files: payload.files, at: payload.at }
-        requestAudit(
-          { ...bill, settle: settleData, verdict: payload.verdict },
-          {
-            status: 'settled',
-            settledAt: Date.now(),
-            settle: settleData,
-            verdict: payload.verdict,
-            skipPending: false,
-            skipFailed: false,
-          },
-        )
+        const settledPatch = {
+          status: 'settled',
+          settledAt: Date.now(),
+          settle: settleData,
+          verdict: payload.verdict,
+        }
+        if (!aiEnabled) {
+          patchBill(bill.id, settledPatch)
+        } else {
+          requestAudit({ ...bill, settle: settleData, verdict: payload.verdict }, settledPatch)
+        }
         setView(cur => ({ k: 'bill', id: bill.id, from: cur.from || 'list' }))
       }
 
@@ -2684,12 +4968,13 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         const now = Date.now()
         db.bills.forEach(b => {
-          if (!(b.anchorPending || b.auditPending || b.skipPending)) return
+          if (!(b.anchorPending || b.auditPending)) return
           if (now - (b.pendingAt || 0) <= 60000) return
           const patch = {}
-          if (b.anchorPending) { patch.anchorPending = false; patch.anchorFailed = true }
+          if (b.anchorPending) { patch.anchorPending = false; patch.anchorFailed = true; patch.anchorDraft = ''; patch.anchorPhase = '' }
           if (b.auditPending) { patch.auditPending = false; patch.auditFailed = true }
-          if (b.skipPending) { patch.skipPending = false; patch.skipFailed = true }
+          patch.auditDraft = ''
+          patch.auditPhase = ''
           patchBill(b.id, patch)
         })
       }, [])
@@ -2705,11 +4990,9 @@ window.__ModuleLoader__.load({
         const now = Date.now()
         db.bills.forEach(b => {
           if (b.status !== 'open' || !b.dueAt || now <= b.dueAt) return
-          if (b.skipAudit || skipTried.current.has(b.id)) return
-          skipTried.current.add(b.id)
-          runSkip(b)
+          patchBill(b.id, { status: 'skipped', skippedAt: now })
         })
-      }, [db.bills, tick, runSkip])
+      }, [db.bills, tick, patchBill])
 
       const activeBillsCount = db.bills.filter(b => b.status !== 'void').length
 
@@ -2717,9 +5000,23 @@ window.__ModuleLoader__.load({
         ? db.bills.find(b => b.id === view.id)
         : null
 
-      const activeTab = view.k === 'review' ? 'review' : view.k === 'settings' ? 'settings' : 'list'
+      const activeTab = view.k === 'review' ? 'review'
+        : (view.k === 'models' || view.k === 'model') ? 'models'
+        : view.k === 'settings' ? 'settings'
+        : 'list'
+
+      const allBases = Array.isArray(modelsCatalog.bases) && modelsCatalog.bases.length
+        ? modelsCatalog.bases
+        : (modelsCatalog.base ? [modelsCatalog.base] : [])
+      const totalModelsCount = allBases.length + (modelsCatalog.models || []).length
+
+      const currentModelItem = view.k === 'model'
+        ? (allBases.find(b => b && b.id === view.id) || (modelsCatalog.models || []).find(m => m.id === view.id))
+        : null
 
       const mobTitle = view.k === 'review' ? tr(lang, 'review')
+        : view.k === 'models' ? tr(lang, 'models')
+        : view.k === 'model' ? ((currentModelItem && (currentModelItem[lang] || currentModelItem.zh) && (currentModelItem[lang] || currentModelItem.zh).name) || tr(lang, 'models'))
         : view.k === 'settings' ? tr(lang, 'settings')
         : view.k === 'new' ? tr(lang, 'newBillTitle')
         : view.k === 'evaluate' ? tr(lang, 'evalTitle')
@@ -2772,7 +5069,11 @@ window.__ModuleLoader__.load({
             h('button', {
               type: 'button', className: 'cb-drawer-item' + (activeTab === 'review' ? ' on' : ''),
               onClick: () => { cancelEval(); setDrawerOpen(false); setView({ k: 'review' }) },
-            }, h('span', null, tr(lang, 'review')))),
+            }, h('span', null, tr(lang, 'review'))),
+            h('button', {
+              type: 'button', className: 'cb-drawer-item' + (activeTab === 'models' ? ' on' : ''),
+              onClick: () => { cancelEval(); setDrawerOpen(false); setView({ k: 'models' }) },
+            }, h('span', null, tr(lang, 'models')), h('span', { className: 'cb-mono', style: { fontSize: '12px', color: 'var(--dim)' } }, totalModelsCount))),
           h('div', { className: 'cb-drawer-foot' },
             h('span', null, tr(lang, 'app')),
             h('span', { className: 'cb-mono' }, 'v' + VERSION))))
@@ -2805,6 +5106,7 @@ window.__ModuleLoader__.load({
           key: formKey,
           initial: draft,
           lang,
+          aiEnabled,
           onCancel: () => { cancelEval(); setView({ k: 'list' }) },
           onCreate: startEvaluate,
         })
@@ -2818,21 +5120,33 @@ window.__ModuleLoader__.load({
         })
       } else if (view.k === 'bill' && current) {
         const fromReview = view.from === 'review'
+        const fromModel = view.from === 'model' && view.modelId
         body = h(BillScreen, {
           key: current.id,
           bill: current,
           theme,
           lang,
-          backLabel: fromReview ? tr(lang, 'backReview') : tr(lang, 'backBills'),
-          onBack: () => setView({ k: fromReview ? 'review' : 'list' }),
-          onOpenSettle: () => setView({ k: 'settle', id: current.id, from: view.from || 'list' }),
+          aiEnabled,
+          exportOpts: {
+            evidence: prefs.exportEvidence || 'thumb',
+            showAi: prefs.exportAi !== false,
+            showFooter: prefs.exportFooter !== false,
+            author: prefs.exportAuthor || '',
+          },
+          backLabel: fromModel ? tr(lang, 'backModels') : (fromReview ? tr(lang, 'backReview') : tr(lang, 'backBills')),
+          onBack: () => setView(fromModel ? { k: 'model', id: view.modelId } : { k: fromReview ? 'review' : 'list' }),
+          onOpenSettle: () => setView({ k: 'settle', id: current.id, from: view.from || 'list', modelId: view.modelId }),
           onDelete: billId => deleteBill(billId, view.from || 'list'),
+          onReInsight: opts => {
+            const b = db.bills.find(x => x.id === current.id) || current
+            reInsightBill(b, opts)
+          },
           onRetry: kind => {
             const b = db.bills.find(x => x.id === current.id) || current
-            if (kind === 'anchor') retryAnchor(b)
+            if (kind === 'anchor') retryAnchor(b, true)
             if (kind === 'audit') requestAudit(b)
-            if (kind === 'skip') runSkip(b)
           },
+          onOpenModel: mid => setView({ k: 'model', id: mid, from: 'bill', billId: current.id, billFrom: view.from || 'list' }),
         })
       } else if (view.k === 'settle' && current) {
         body = h(SettleScreen, {
@@ -2840,16 +5154,39 @@ window.__ModuleLoader__.load({
           bill: current,
           lang,
           onPickFiles: pickFiles,
-          onBack: () => setView({ k: 'bill', id: current.id, from: view.from || 'list' }),
+          onBack: () => setView({ k: 'bill', id: current.id, from: view.from || 'list', modelId: view.modelId }),
           onDone: payload => settleBill(current, payload),
+        })
+      } else if (view.k === 'models') {
+        body = h(ModelsScreen, {
+          catalog: modelsCatalog,
+          bills: db.bills,
+          lang,
+          activeGroup: modelGroup,
+          onGroupChange: setModelGroup,
+          onOpenModel: mid => setView({ k: 'model', id: mid }),
+        })
+      } else if (view.k === 'model' && currentModelItem) {
+        const fromBill = view.from === 'bill' && view.billId
+        const fromReview = view.from === 'review'
+        body = h(ModelDetailScreen, {
+          catalog: modelsCatalog,
+          modelId: currentModelItem.id,
+          bills: db.bills,
+          lang,
+          backLabel: fromBill ? tr(lang, 'backBill') : (fromReview ? tr(lang, 'backReview') : tr(lang, 'backModels')),
+          onBack: () => setView(fromBill ? { k: 'bill', id: view.billId, from: view.billFrom || 'list' } : (fromReview ? { k: 'review' } : { k: 'models' })),
+          onOpenBill: billId => setView({ k: 'bill', id: billId, from: 'model', modelId: currentModelItem.id }),
         })
       } else if (view.k === 'review') {
         body = h(Dashboard, {
           db,
           prefs,
+          catalog: modelsCatalog,
           filterKey: reviewFilter,
           onFilterChange: setReviewFilter,
           onOpen: billId => setView({ k: 'bill', id: billId, from: 'review' }),
+          onOpenModel: mid => setView({ k: 'model', id: mid, from: 'review' }),
         })
       } else {
         body = h(Ledger, {
@@ -2868,11 +5205,12 @@ window.__ModuleLoader__.load({
         onTouchEnd: handleTouchEnd,
         style: {
           '--bg': t.bg, '--card': t.card, '--fill2': t.fill2, '--paper': t.paper, '--stub': t.stub,
-          '--line': t.line, '--lineStrong': t.lineStrong, '--dash': t.dash,
+          '--line': t.line, '--lineStub': t.lineStub, '--lineStrong': t.lineStrong, '--dash': t.dash,
           '--ink': t.ink, '--mid': t.mid, '--dim': t.dim, '--fill': t.fill,
           '--red': t.red, '--redBg': t.redBg, '--redLine': t.redLine, '--redBanner': t.redBanner,
           '--green': t.green, '--greenBg': t.greenBg, '--greenLine': t.greenLine, '--greenBanner': t.greenBanner,
           '--amberInk': t.amberInk, '--amberBg': t.amberBg, '--amberLine': t.amberLine,
+          '--blue': t.blue, '--blueBg': t.blueBg, '--blueLine': t.blueLine,
           '--inkBanner': t.inkBanner, '--shadow': t.shadow, '--paperShadow': t.paperShadow,
           paddingTop: 'var(--dsh-frame-top-clearance, 48px)',
           boxSizing: 'border-box',
