@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const KEY = 'cognitive-bill-v1'
     const THEME_KEY = 'cognitive-bill-theme'
     const PREFS_KEY = 'cognitive-bill-prefs-v1'
-    const VERSION = '0.4.1'
+    const VERSION = '0.4.2'
     const MAX_CLAIM = 480
     const MAX_ACTUAL = 480
     const MAX_OTHER = 60
@@ -1079,7 +1079,7 @@ window.__ModuleLoader__.load({
       return `${prefix}-${suffix}`
     }
     const fileUrl = (billId, file) =>
-      `${ORIGIN}/cognitive-bill-api/file?billId=${encodeURIComponent(billId)}&file=${encodeURIComponent(file)}`
+      `${ORIGIN}/cognitive-bill-api/v2/file?billId=${encodeURIComponent(billId)}&file=${encodeURIComponent(file)}`
 
     /* 移动端适配：iPhone 相册给的是 HEIC，后端白名单不收；超过 8MB 也过不去。
        先在浏览器里解码、缩到长边 2400、重编码成 JPEG，再上传。 */
@@ -3568,7 +3568,7 @@ window.__ModuleLoader__.load({
               fr.onerror = reject
               fr.readAsDataURL(file)
             })
-            const r = await api('/cognitive-bill-api/upload', { billId: bill.id, dataUrl })
+            const r = await api('/cognitive-bill-api/v2/upload', { billId: bill.id, dataUrl })
             if (r && r.ok && r.file) {
               setFiles(cur => cur.concat([r.file]))
             } else if (r && r.error === 'bad-size') {
@@ -3848,7 +3848,7 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         let alive = true
-        apiGet('/cognitive-bill-api/settings').then(r => {
+        apiGet('/cognitive-bill-api/v2/settings').then(r => {
           if (!alive) return
           setLoading(false)
           if (!r || !r.ok) { setApiErr(true); return }
@@ -3891,7 +3891,7 @@ window.__ModuleLoader__.load({
           provider, model, customBaseUrl, customApiKey, customModel,
           clearApiKey: override.clearApiKey === true,
         }
-        const r = await api('/cognitive-bill-api/settings', payload)
+        const r = await api('/cognitive-bill-api/v2/settings', payload)
         setSaving(false)
         if (r && r.ok && r.settings) {
           setHasApiKey(Boolean(r.settings.hasApiKey))
@@ -3906,7 +3906,7 @@ window.__ModuleLoader__.load({
       const testModelCfg = async () => {
         setTesting(true)
         setStatusMsg(null)
-        const r = await api('/cognitive-bill-api/test-model', {
+        const r = await api('/cognitive-bill-api/v2/test-model', {
           modelMode, provider, model, customBaseUrl, customApiKey, customModel,
         })
         setTesting(false)
@@ -4677,7 +4677,7 @@ window.__ModuleLoader__.load({
     }
 
     /* =========================================================================
-       11.5 决策模型库（单一真相优先读 /cognitive-bill-api/models，未重启时无缝兜底）
+       11.5 决策模型库（单一真相优先读 /cognitive-bill-api/v2/models，未重启时无缝兜底）
        ========================================================================= */
     const toneVar = tone => {
       if (tone === 'green') return 'var(--green)'
@@ -5136,7 +5136,7 @@ window.__ModuleLoader__.load({
       ])
     }
 
-    // 轻量离线兜底（单一真相由后端 GET /cognitive-bill-api/models 实时下发 skills/models.json）
+    // 轻量离线兜底（单一真相由后端 GET /cognitive-bill-api/v2/models 实时下发 skills/models.json）
     const FALLBACK_MODELS = {
       version: 5,
       groups: [
@@ -5570,7 +5570,7 @@ window.__ModuleLoader__.load({
         if (!hydratedRef.current && !opts.immediate) return
         if (saveTimer.current) clearTimeout(saveTimer.current)
         const run = () => {
-          api('/cognitive-bill-api/save', {
+          api('/cognitive-bill-api/v2/save', {
             bills: next.bills,
             allowEmpty: Boolean(opts.allowEmpty),
           }).catch(() => {})
@@ -5585,7 +5585,7 @@ window.__ModuleLoader__.load({
       // 启动时从本机 bills.jsonl 恢复数据，避免换端口或清缓存导致账本归零
       useEffect(() => {
         let alive = true
-        apiGet('/cognitive-bill-api/load').then(r => {
+        apiGet('/cognitive-bill-api/v2/load').then(r => {
           if (!alive) return
           if (r && r.ok && r.exists && Array.isArray(r.bills) && r.bills.length > 0) {
             setDb(cur => {
@@ -5617,7 +5617,7 @@ window.__ModuleLoader__.load({
       // 启动时拉取单一真相决策模型库（skills/models.json），未重启后端时无缝保留本地兜底
       useEffect(() => {
         let alive = true
-        apiGet('/cognitive-bill-api/models').then(r => {
+        apiGet('/cognitive-bill-api/v2/models').then(r => {
           if (alive && r && r.ok && Array.isArray(r.models) && r.models.length > 0) {
             const nextCat = {
               version: r.version || 1,
@@ -5659,7 +5659,7 @@ window.__ModuleLoader__.load({
           backup(next, { immediate: true, allowEmpty: bills.length === 0 })
           return next
         })
-        api('/cognitive-bill-api/delete-files', { billId }).catch(() => {})
+        api('/cognitive-bill-api/v2/delete-files', { billId }).catch(() => {})
         setView({ k: from === 'review' ? 'review' : from === 'model' ? 'models' : 'list' })
       }, [backup])
 
@@ -5706,13 +5706,13 @@ window.__ModuleLoader__.load({
           })
         }
         const plain = () => {
-          api('/cognitive-bill-api/skill-b', payload).then(r => {
+          api('/cognitive-bill-api/v2/skill-b', payload).then(r => {
             if (r && r.ok && r.reconcile) ok(r.reconcile)
             else fail((r && r.error) || '')
           }).catch(e => fail(String((e && e.message) || e)))
         }
         let gotDelta = false
-        apiStream('/cognitive-bill-api/skill-b', payload, (ev, p) => {
+        apiStream('/cognitive-bill-api/v2/skill-b', payload, (ev, p) => {
           if (ev === 'phase') patchBill(b.id, { auditPhase: p.phase || '' })
           else if (ev === 'delta') {
             gotDelta = true
@@ -5742,7 +5742,7 @@ window.__ModuleLoader__.load({
       const pushGateStats = useCallback(gate => {
         if (gateSyncRef.current) clearTimeout(gateSyncRef.current)
         gateSyncRef.current = setTimeout(() => {
-          api('/cognitive-bill-api/stats', { gate }).catch(() => {})
+          api('/cognitive-bill-api/v2/stats', { gate }).catch(() => {})
         }, 1200)
       }, [])
 
@@ -5764,7 +5764,7 @@ window.__ModuleLoader__.load({
       // 启动时把磁盘上的统计并回本地（按天取较大值，计数器只增不减）
       useEffect(() => {
         let alive = true
-        apiGet('/cognitive-bill-api/stats').then(r => {
+        apiGet('/cognitive-bill-api/v2/stats').then(r => {
           if (!alive || !r || !r.ok || !r.gate) return
           const disk = r.gate
           if (!Object.keys(disk).length) return
@@ -5848,13 +5848,13 @@ window.__ModuleLoader__.load({
           })
         }
         const plain = () => {
-          api('/cognitive-bill-api/skill-a', payload).then(r => {
+          api('/cognitive-bill-api/v2/skill-a', payload).then(r => {
             if (r && r.ok && r.evaluation) done(r.evaluation)
             else fail((r && r.error) || 'unparsed')
           }).catch(e => fail(String((e && e.message) || e)))
         }
         let gotDelta = false
-        apiStream('/cognitive-bill-api/skill-a', payload, (ev, p) => {
+        apiStream('/cognitive-bill-api/v2/skill-a', payload, (ev, p) => {
           if (ev === 'phase') patchBill(bill.id, { anchorPhase: p.phase || '' })
           else if (ev === 'delta') {
             gotDelta = true
@@ -5987,7 +5987,7 @@ window.__ModuleLoader__.load({
           backup(next, { immediate: true, allowEmpty: bills.length === 0 })
           return next
         })
-        api('/cognitive-bill-api/delete-files', { billId }).catch(() => {})
+        api('/cognitive-bill-api/v2/delete-files', { billId }).catch(() => {})
         setView(cur => (cur.k === 'bill' && cur.id === billId ? { k: 'list' } : cur))
         bumpGate('d')
       }, [backup, bumpGate])

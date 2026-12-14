@@ -670,10 +670,14 @@ const MIME = {
 }
 
 export function apply(ctx) {
-  const reg = (p, handler) => ctx.webServer.register({ kind: 'exact', path: p, handler })
+  // 路由注册必须交给 ctx.effect 托管：webServer.register 只返回 disposer，不会自动
+  // 随插件 fiber 清理。不托管的话，卸载后旧路由留在内存，下一次激活会撞上
+  // webserver 的重复路由检查，导致插件更新/重载失败。
+  // 路径带 /v2：旧版 0.4.x 卸载时漏掉的路由仍会留在内存，新路径避免首次升级时碰撞。
+  const reg = (p, handler) => ctx.effect(() => ctx.webServer.register({ kind: 'exact', path: p, handler }))
 
   /* -------- Skill A：事前预判识别与结构评估 -------- */
-  reg('/cognitive-bill-api/skill-a', async (req, res) => {
+  reg('/cognitive-bill-api/v2/skill-a', async (req, res) => {
     try {
       if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method' })
       const body = await readBody(req)
@@ -742,7 +746,7 @@ export function apply(ctx) {
     }
   })
 
-  reg('/cognitive-bill-api/skill-b', async (req, res) => {
+  reg('/cognitive-bill-api/v2/skill-b', async (req, res) => {
     try {
       if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method' })
       const body = await readBody(req)
@@ -857,7 +861,7 @@ export function apply(ctx) {
   })
 
   /* -------- 决策模型库（单一真相：skills/models.json，实时读取） -------- */
-  reg('/cognitive-bill-api/models', async (req, res) => {
+  reg('/cognitive-bill-api/v2/models', async (req, res) => {
     try {
       if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method' })
       const raw = await readFile(path.join(SKILLS_DIR, 'models.json'), 'utf8')
@@ -869,7 +873,7 @@ export function apply(ctx) {
   })
 
   /* -------- 插件设置（模型配置与 DSH 已配模型列表） -------- */
-  reg('/cognitive-bill-api/settings', async (req, res) => {
+  reg('/cognitive-bill-api/v2/settings', async (req, res) => {
     try {
       if (req.method === 'GET') {
         const cfg = await loadSettings()
@@ -941,7 +945,7 @@ export function apply(ctx) {
   })
 
   /* -------- 测试模型连接 -------- */
-  reg('/cognitive-bill-api/test-model', async (req, res) => {
+  reg('/cognitive-bill-api/v2/test-model', async (req, res) => {
     try {
       if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method' })
       const body = await readBody(req)
@@ -964,7 +968,7 @@ export function apply(ctx) {
   })
 
   /* -------- 附件上传 -------- */
-  reg('/cognitive-bill-api/upload', async (req, res) => {
+  reg('/cognitive-bill-api/v2/upload', async (req, res) => {
     try {
       if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method' })
       const body = await readBody(req)
@@ -993,7 +997,7 @@ export function apply(ctx) {
   })
 
   /* -------- 附件读取 -------- */
-  reg('/cognitive-bill-api/file', async (req, res) => {
+  reg('/cognitive-bill-api/v2/file', async (req, res) => {
     try {
       if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method' })
       const u = new URL(req.url, 'http://127.0.0.1')
@@ -1011,7 +1015,7 @@ export function apply(ctx) {
   })
 
   /* -------- 删除单张账单的附件目录 -------- */
-  reg('/cognitive-bill-api/delete-files', async (req, res) => {
+  reg('/cognitive-bill-api/v2/delete-files', async (req, res) => {
     try {
       if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method' })
       const body = await readBody(req)
@@ -1028,7 +1032,7 @@ export function apply(ctx) {
   })
 
   /* -------- 账本读取（本地 bills.jsonl 持久化恢复） -------- */
-  reg('/cognitive-bill-api/load', async (req, res) => {
+  reg('/cognitive-bill-api/v2/load', async (req, res) => {
     try {
       if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method' })
       if (!existsSync(BILLS_FILE)) {
@@ -1051,7 +1055,7 @@ export function apply(ctx) {
   })
 
   /* -------- 识别统计落盘（按天累计的门禁结论，独立于账单文件） -------- */
-  reg('/cognitive-bill-api/stats', async (req, res) => {
+  reg('/cognitive-bill-api/v2/stats', async (req, res) => {
     try {
       if (req.method === 'GET') {
         try {
@@ -1078,7 +1082,7 @@ export function apply(ctx) {
   })
 
   /* -------- 账本写入（原子落盘 + 防空覆盖保护） -------- */
-  reg('/cognitive-bill-api/save', async (req, res) => {
+  reg('/cognitive-bill-api/v2/save', async (req, res) => {
     try {
       if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method' })
       const body = await readBody(req)
