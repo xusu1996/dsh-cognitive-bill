@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const KEY = 'cognitive-bill-v1'
     const THEME_KEY = 'cognitive-bill-theme'
     const PREFS_KEY = 'cognitive-bill-prefs-v1'
-    const VERSION = '0.4.2'
+    const VERSION = '0.4.3'
     const MAX_CLAIM = 480
     const MAX_ACTUAL = 480
     const MAX_OTHER = 60

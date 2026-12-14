@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Cognitive Bill",
-    "description": "Record every real-world cognitive prediction as a receipt: run pre-commitment prediction check (action / expected / falsifiable) and structural evaluation (antifragile / robust / fragile), auto-close skipped bills at 23:59 on the due date, reconcile actual evidence at settlement, and export 1170px light/dark mobile receipts. Supports Light / Dark / System themes, full Chinese & English UI, and flexible AI models (DSH default, selected DSH model, or custom OpenAI-compatible API). All bills, settings, and attachments stay strictly local."
+    "description": "Pay for your own choices. A ledger that helps you accumulate cognitive growth through experience. Record each action as an event: your prediction and thinking beforehand, and the evidence of what you gained afterward. AI assists with behavioral insight and event review."
   }
 }
