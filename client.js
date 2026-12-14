@@ -8,13 +8,17 @@ window.__ModuleLoader__.load({
     const KEY = 'cognitive-bill-v1'
     const THEME_KEY = 'cognitive-bill-theme'
     const PREFS_KEY = 'cognitive-bill-prefs-v1'
-    const VERSION = '0.3.0'
+    const VERSION = '0.4.0'
     const MAX_CLAIM = 480
     const MAX_ACTUAL = 480
     const MAX_OTHER = 60
     const MAX_AMOUNT_LEN = 10
     const MAX_FILES = 9
     const MAX_LINKS = 3
+    // 门禁未过的草稿：留给用户改一版的时间，到点自动删除（训练一次性写好行动预判）
+    const AUTO_DEL_MS = 30 * 60 * 1000
+    // 时间投入没估时，系统按 3 天给予兜底封账日（账单宁可被现实打断，也不能永远挂着）
+    const FALLBACK_DAYS = 3
     const EMPTY = () => ({ v: 1, bills: [], meta: { seq: 0, capCash: 0, capHours: 0 } })
     const ORIGIN = (typeof window !== 'undefined' && window.location && window.location.origin) || ''
 
@@ -58,7 +62,7 @@ window.__ModuleLoader__.load({
     const I18N = {
       zh: {
         app: '认知账单', bills: '账单', review: '复盘', models: '巨人经验', settings: '设置', menu: '菜单',
-        newBill: '+ 开一张', newBillTitle: '开一张', settleTitle: '结账', evalTitle: '预判识别',
+        newBill: '+ 开一张', newBillTitle: '开一张', settleTitle: '结账',
         backBills: '← 返回账单', backReview: '← 返回复盘', backModels: '← 返回巨人经验', backModify: '← 返回修改', backBill: '← 返回账单', backStake: '← 回去改投入',
         byStatus: '按状态', byTime: '按时间', openGrp: '挂账中', doneGrp: '已结束',
         dueAsc: '到期升序', dueDesc: '到期降序', createdDesc: '开单倒序', createdAsc: '开单升序',
@@ -83,6 +87,7 @@ window.__ModuleLoader__.load({
         dataDir: '数据目录',
         pred: '预判', stake: '投入', money: '金钱', time: '时间', otherRes: '其他投入资源', otherShort: '其他投入', otherTag: '其他',
         uncertain: '不确定', noCash: '无需现金', lockCap: '锁定上限', estTerm: '预估期限',
+        timeFallbackHint: '不设期限 → 按 3 天封账（{d} 23:59）',
         noHidden: '无额外隐性消耗', writeStake: '写明投入',
         equivAmt: '折合金额（选填）', amtPh: '输入金额', amtUnit: '元', dayUnit: '天', estDue: '预计到期',
         submitEval: '挂账并生成 AI 洞察', submitDirect: '直接挂账',
@@ -94,11 +99,12 @@ window.__ModuleLoader__.load({
         // 洞察、小票与结账
         aiEval: '挂账 · AI 洞察', noEval: '暂无洞察', stampOpen: '挂 账 中', stampEnd: '已 结 束',
         generating: '内容生成中', genFailed: '生成失败', retry: '重试', editBack: '返回修改',
-        outOfScope: '超出洞察范围', incomplete: '要素残缺',
+        outOfScope: '非行动预判，不满足挂账门槛', incomplete: '要素残缺',
+        stubIdentify: '预判识别', autoDelTpl: '{t} 后自动删除',
+        riskIrreversible: '损失较大且不可逆',
         gateAction: '行为', gateStructure: '预期', gateVerifiable: '证伪',
         gateMissAction: '没写明具体行为', gateMissStructure: '没写明预期变化', gateMissVerifiable: '不可证伪', gateOk: '已写明',
-        refRewrite: '参考改写', applyRewrite: '采用改写并修改',
-        fragileGate: '脆弱拦截', adjustInput: '回去改投入', forceCommit: '已知风险，仍要挂账',
+        refRewrite: '参考改写',
         inCtrlShort: '可控', inUnctrlShort: '不可控', resPredShort: '可预测', resUnpredShort: '不可预测',
         actual: '实际发生', linksLbl: '链接', reconcile: '结账 · AI 洞察', auditLbl: '对账',
         origBill: '原账单', actualPh: '写明实际结果与花费情况', evidenceOpt: '实证材料（选填）',
@@ -115,6 +121,10 @@ window.__ModuleLoader__.load({
         addInsightTitle: '补做 AI 洞察',
         addInsightDesc: '将用当前模型与最新规则为这张账单补充生成 AI 洞察。',
         confirmReInsight: '开始生成',
+        // 账单草稿
+        draftGrp: '账单草稿', draftChecking: '识别中', draftConfirm: '需确认', stampDraft: '草 稿',
+        discard: '放弃', discardTitle: '放弃这张账单草稿？',
+        discardDesc: '放弃后这张草稿会立即消失，无法复原。',
         // 复盘看板
         qCcSub: '稳健执行', qCuSub: '小成本试错', qUcSub: '边界缺失', qUuSub: '高风险失控',
         unassessedLbl: '未启用 AI 洞察',
@@ -122,11 +132,15 @@ window.__ModuleLoader__.load({
         rvFulfill: '履约率', rvHit: '命中率', rvSpend: '真实投入', rvEvidence: '实证率',
         rvQuadSec: '决策四象限', rvQuadHint: '点任意项看账单', rvAxisPred: '可预测', rvAxisUnpred: '不可预测', rvAxisCap: '可控', rvAxisUncap: '失控',
         rvModelSec: '巨人经验命中频次', rvModelHint: '按累计触发排序', rvModelEmpty: '当前范围内暂无巨人经验命中记录',
+        rvGateSec: '识别', rvGateHint: '纯代码统计',
+        rvGatePass: '识别通过率', rvGateIncomplete: '要素残缺', rvGateOut: '非行动预判', rvGateAutoDel: '自动删除',
+        rvGateEmpty: '当前范围内暂无识别记录', rvGateTotal: '共识别 {n} 次',
         rvSortDesc: '按开单时间倒序', rvShowAll: '展开全部', rvViewModel: '查看这条理论', rvNoBills: '暂无账单记录',
         // 错误细节
         errUnparsed: '模型返回格式异常（非有效 JSON）',
         errNoUrl: '未填写 Base URL', errNoModel: '未填写模型名称',
         errEmpty: '模型返回空内容', errTimeout: '请求超时',
+        errInterrupted: '生成被中断，可重试',
         // 巨人经验库与结账数据
         modelsAll: '全部', baseModelSec: '常用',
         aiDebugNote: '注：模型还在调试期，洞察内容仅供参考',
@@ -138,7 +152,7 @@ window.__ModuleLoader__.load({
       },
       en: {
         app: 'Cognitive Bill', bills: 'Bills', review: 'Review', models: 'Giants\' Wisdom', settings: 'Settings', menu: 'Menu',
-        newBill: '+ New Bill', newBillTitle: 'New Bill', settleTitle: 'Settle', evalTitle: 'Check',
+        newBill: '+ New Bill', newBillTitle: 'New Bill', settleTitle: 'Settle',
         backBills: '← Bills', backReview: '← Review', backModels: '← Giants\' Wisdom', backModify: '← Edit', backBill: '← Bill', backStake: '← Adjust Input',
         byStatus: 'Status', byTime: 'Time', openGrp: 'Open', doneGrp: 'Closed',
         dueAsc: 'Due Earliest', dueDesc: 'Due Latest', createdDesc: 'Newest First', createdAsc: 'Oldest First',
@@ -163,6 +177,7 @@ window.__ModuleLoader__.load({
         dataDir: 'Data Dir',
         pred: 'Prediction', stake: 'Input', money: 'Money', time: 'Time', otherRes: 'Other Input', otherShort: 'Other Input', otherTag: 'Other',
         uncertain: 'Uncertain', noCash: 'No Cash', lockCap: 'Set Cap', estTerm: 'Timeline',
+        timeFallbackHint: 'No deadline → closes in 3 days ({d} 23:59)',
         noHidden: 'No Hidden Cost', writeStake: 'Specify',
         equivAmt: 'Approx. Amount (optional)', amtPh: 'Amount', amtUnit: '', dayUnit: 'd', estDue: 'Due',
         submitEval: 'Create & Get AI Insight', submitDirect: 'Create Bill',
@@ -174,11 +189,12 @@ window.__ModuleLoader__.load({
         // Eval, receipt, settle
         aiEval: 'OPEN · AI INSIGHT', noEval: 'No insight', stampOpen: 'OPEN', stampEnd: 'CLOSED',
         generating: 'Generating…', genFailed: 'Generation failed', retry: 'Retry', editBack: 'Edit',
-        outOfScope: 'Out of scope', incomplete: 'Incomplete prediction',
+        outOfScope: 'Not an action prediction — below the bar', incomplete: 'Incomplete prediction',
+        stubIdentify: 'Prediction Check', autoDelTpl: 'auto-delete in {t}',
+        riskIrreversible: 'Large irreversible loss',
         gateAction: 'Action', gateStructure: 'Expected', gateVerifiable: 'Falsifiable',
         gateMissAction: 'No concrete action specified', gateMissStructure: 'No expected outcome specified', gateMissVerifiable: 'Not falsifiable', gateOk: 'Specified',
-        refRewrite: 'Suggested rewrite', applyRewrite: 'Use & Edit',
-        fragileGate: 'Fragile Warning', adjustInput: 'Adjust Input', forceCommit: 'Commit Anyway',
+        refRewrite: 'Suggested rewrite',
         inCtrlShort: 'Capped', inUnctrlShort: 'Uncapped', resPredShort: 'Predictable', resUnpredShort: 'Unpredictable',
         actual: 'Actual Outcome', linksLbl: 'Links', reconcile: 'SETTLED · AI INSIGHT', auditLbl: 'Audit',
         origBill: 'Original Bill', actualPh: 'Describe what actually happened and the actual cost', evidenceOpt: 'Evidence (optional)',
@@ -195,6 +211,10 @@ window.__ModuleLoader__.load({
         addInsightTitle: 'Generate AI Insight',
         addInsightDesc: 'Generates AI insight for this bill using the current model and rules.',
         confirmReInsight: 'Generate',
+        // Pending draft
+        draftGrp: 'Drafts', draftChecking: 'Reading', draftConfirm: 'Needs OK', stampDraft: 'DRAFT',
+        discard: 'Discard', discardTitle: 'Discard this draft?',
+        discardDesc: 'This draft will be permanently removed and cannot be recovered.',
         // Review dashboard
         qCcSub: 'Steady', qCuSub: 'Low-Cost Trial', qUcSub: 'Missing Cap', qUuSub: 'High Risk',
         unassessedLbl: 'No AI insight',
@@ -202,11 +222,15 @@ window.__ModuleLoader__.load({
         rvFulfill: 'Settled', rvHit: 'Accuracy', rvSpend: 'Spend', rvEvidence: 'Evidence',
         rvQuadSec: 'Decision Quadrant', rvQuadHint: 'Tap to inspect', rvAxisPred: 'Predictable', rvAxisUnpred: 'Uncertain', rvAxisCap: 'Capped', rvAxisUncap: 'Uncapped',
         rvModelSec: 'Giants\' Wisdom Hits', rvModelHint: 'By total hits', rvModelEmpty: 'No model hits in this range yet',
+        rvGateSec: 'Recognition', rvGateHint: 'Pure code stats',
+        rvGatePass: 'Pass rate', rvGateIncomplete: 'Incomplete', rvGateOut: 'Not a prediction', rvGateAutoDel: 'Auto-deleted',
+        rvGateEmpty: 'No recognition records in this range', rvGateTotal: '{n} checks',
         rvSortDesc: 'Newest first', rvShowAll: 'Show all', rvViewModel: 'View theory', rvNoBills: 'No bills yet',
         // Error details
         errUnparsed: 'Invalid JSON response from model',
         errNoUrl: 'Missing Base URL', errNoModel: 'Missing Model ID',
         errEmpty: 'Empty model response', errTimeout: 'Request timed out',
+        errInterrupted: 'Generation interrupted, retry',
         // Giants' wisdom library & settle metrics
         modelsAll: 'All', baseModelSec: 'Core',
         aiDebugNote: 'Note: Model is in tuning; insights are for reference only.',
@@ -244,8 +268,20 @@ window.__ModuleLoader__.load({
       if (s === 'missing-base-url') return tr(lang, 'errNoUrl')
       if (s === 'missing-model') return tr(lang, 'errNoModel')
       if (s === 'empty-response') return tr(lang, 'errEmpty')
+      if (s === 'stream-interrupted' || s === 'stream-incomplete') return tr(lang, 'errInterrupted')
       if (/aborted|timeout/i.test(s)) return tr(lang, 'errTimeout')
       return s.slice(0, 120)
+    }
+
+    // 到期文案：时间没估的单按 3 天兜底封账，必须让用户看见"它一定会到期"
+    const dueTextOf = (bill, lang = 'zh') => {
+      const en = lang === 'en'
+      const at = bill.dueAt
+      if (!at) return en ? 'No deadline' : '未设到期'
+      if (isDueToday(at)) return tr(lang, 'dueToday')
+      const fb = bill.timeEstimated === false
+      if (fb) return en ? `Unest · closes ${mmdd(at)}` : `未估 · ${mmdd(at)} 封账`
+      return en ? `Due ${mmdd(at)}` : `${mmdd(at)} ${tr(lang, 'due')}`
     }
 
     const isDueToday = dueAt => {
@@ -280,7 +316,7 @@ window.__ModuleLoader__.load({
         if (base.meta.migratedV2Clean) return { db: base, migrated: false, hasLocalRecord }
         // 一次性清理 v1 旧测试单（无 evaluation），保留 v2 账单按创建时间升序重编 001..N，并对齐到期日 23:59:59
         const kept = (base.bills || [])
-          .filter(b => b && b.evaluation && b.evaluation.evalStatus)
+          .filter(b => b && ((b.evaluation && b.evaluation.evalStatus) || b.status === 'draft'))
           .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
           .map((b, i) => ({
             ...b,
@@ -473,6 +509,8 @@ window.__ModuleLoader__.load({
 .cb-btn:hover:not(:disabled){border-color:var(--mid);}
 .cb-btn-main{background:var(--ink);color:var(--card);border-color:var(--ink);}
 .cb-btn-main:hover:not(:disabled){opacity:.9;}
+.cb-btn-blue{background:var(--blue);color:#fff;border-color:var(--blue);}
+.cb-btn-blue:hover:not(:disabled){opacity:.92;}
 .cb-btn-danger{background:var(--red);color:#fff;border-color:var(--red);}
 .cb-btn-danger:hover:not(:disabled){opacity:.92;}
 .cb-btn-block{width:100%;height:44px;font-size:13.5px;border-radius:12px;}
@@ -492,6 +530,7 @@ window.__ModuleLoader__.load({
 .cb-stamp{transform:rotate(-4deg);font-size:10px;letter-spacing:.14em;font-weight:600;padding:3px 8px;border-radius:4px;line-height:1.2;flex:none;}
 .cb-stamp.open{color:var(--red);border:1.3px solid var(--red);background:transparent;}
 .cb-stamp.end{color:var(--card);background:var(--ink);border:1.3px solid var(--ink);}
+.cb-stamp.draft{color:var(--mid);border:1.3px solid var(--mid);background:transparent;}
 
 .cb-r-sec{font-size:11px;letter-spacing:.08em;color:var(--dim);margin-bottom:8px;font-weight:400;}
 .cb-r-gap{margin-top:20px;}
@@ -597,6 +636,7 @@ window.__ModuleLoader__.load({
 .cb-pill.fragile{background:var(--redBg);color:var(--red);}
 .cb-pill.antifragile{background:var(--greenBg);color:var(--green);}
 .cb-pill.robust{background:var(--fill);color:var(--ink);}
+.cb-pill.draft{background:var(--blueBg);color:var(--blue);border-color:var(--blueBg);}
 
 .cb-load{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mid);padding:6px 0;}
 .cb-spin{width:13px;height:13px;border-radius:9999px;border:1.5px solid var(--lineStrong);border-top-color:var(--ink);animation:cb-spin .9s linear infinite;flex:none;}
@@ -612,6 +652,23 @@ window.__ModuleLoader__.load({
 .cb-gate-lbl{flex:none;min-width:34px;font-weight:600;color:var(--ink);}
 .cb-gate-msg{flex:1;min-width:0;color:var(--mid);word-break:break-word;}
 .cb-gate-row.miss .cb-gate-msg{color:var(--ink);}
+.cb-gateblock{background:var(--redBg);border-radius:10px;padding:11px 13px;margin-top:2px;}
+.cb-gateblock-t{font-size:13.5px;font-weight:600;color:var(--red);letter-spacing:.01em;line-height:1.4;}
+.cb-gateblock-m{margin-top:5px;font-size:11px;color:var(--mid);letter-spacing:.01em;}
+.cb-autodel{font-variant-numeric:tabular-nums;}
+.cb-gateblock-m .cb-autodel{color:var(--red);}
+.cb-r-sec-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;}
+.cb-r-sec-row .cb-autodel{color:var(--red);font-size:11px;letter-spacing:.01em;flex:none;}
+.cb-gate-hit{font-size:13.5px;font-weight:600;color:var(--red);letter-spacing:.01em;line-height:1.5;}
+.cb-flag-row{display:flex;align-items:center;gap:8px;margin-top:10px;}
+.cb-flag{display:inline-flex;align-items:center;gap:5px;font-size:11px;letter-spacing:.02em;color:var(--mid);}
+.cb-flag.red{color:var(--red);}
+.cb-flag.red::before{content:'';width:5px;height:5px;border-radius:9999px;background:currentColor;flex:none;}
+.cb-fallback-hint{margin:-2px 0 10px;font-size:11px;color:var(--mid);letter-spacing:.01em;}
+.cb-draft-zone .cb-list-rt{color:var(--red);font-size:11px;flex:none;font-variant-numeric:tabular-nums;}
+.cb-draft-zone{background:var(--redBg);border-radius:12px;padding:2px 16px;margin:2px 0 4px;}
+.cb-draft-zone .cb-item{background:transparent;border-radius:0;padding-left:0;padding-right:0;border-bottom:1px dashed var(--redLine);}
+.cb-draft-zone .cb-item:last-child{border-bottom:none;}
 @keyframes cb-gate-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @keyframes cb-dot-pop{from{transform:scale(.35)}to{transform:scale(1)}}
 .cb-rewrite{background:var(--fill2);border:1px solid var(--line);border-radius:11px;padding:12px 14px;font-size:13px;line-height:1.7;margin:16px 0 0;}
@@ -679,6 +736,7 @@ window.__ModuleLoader__.load({
 .cb-grp-title{font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--mid);display:inline-flex;align-items:center;gap:6px;}
 .cb-grp-dot{width:5px;height:5px;border-radius:9999px;background:var(--amberInk);}
 .cb-grp-dot.done{background:var(--dim);}
+.cb-grp-dot.draft{background:var(--blue);}
 .cb-grp-meta{font-size:11px;color:var(--dim);}
 .cb-list{border-top:1px solid var(--line);}
 .cb-item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 4px;border-bottom:1px solid var(--line);cursor:pointer;transition:background-color .12s ease;}
@@ -1368,6 +1426,26 @@ window.__ModuleLoader__.load({
         }))
     }
 
+    const fmtMMSS = ms => {
+      const total = Math.max(0, Math.ceil(ms / 1000))
+      const m = Math.floor(total / 60)
+      const s = total % 60
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+    }
+
+    // 门禁未过的草稿：卡面与列表都挂一个真实倒计时，到点由 App 层自动删除
+    function AutoDelText({ expireAt, lang = 'zh', cls = '' }) {
+      const [now, setNow] = useState(Date.now())
+      useEffect(() => {
+        const id = setInterval(() => setNow(Date.now()), 1000)
+        return () => clearInterval(id)
+      }, [])
+      if (!expireAt) return null
+      const left = expireAt - now
+      if (left <= 0) return null
+      return h('span', { className: 'cb-autodel cb-mono' + (cls ? ' ' + cls : '') }, String(tr(lang, 'autoDelTpl')).replace('{t}', fmtMMSS(left)))
+    }
+
     function ElapsedText({ startAt, lang = 'zh' }) {
       const [now, setNow] = useState(Date.now())
       useEffect(() => {
@@ -1387,6 +1465,8 @@ window.__ModuleLoader__.load({
       const rc = bill.reconcile || null
       const hasLegacyAudit = Boolean(bill.audit && Array.isArray(bill.audit.checks) && bill.audit.checks.length)
 
+      // 整卡红边只用于「没过门禁」
+      const gateHit = Boolean(bill.status === 'draft' && ev && ev.evalStatus && ev.evalStatus !== 'valid')
       const fragCls = ev && ev.evalStatus === 'valid'
         ? (ev.fragility === '脆弱' ? 'fragile' : ev.fragility === '反脆弱' ? 'antifragile' : 'robust')
         : (legacy
@@ -1394,7 +1474,9 @@ window.__ModuleLoader__.load({
           : 'robust')
 
       const stampNode = noStamp ? null : (
-        bill.status === 'settled' || bill.status === 'skipped'
+        bill.status === 'draft'
+          ? h('span', { className: 'cb-stamp draft' }, tr(lang, 'stampDraft'))
+          : bill.status === 'settled' || bill.status === 'skipped'
           ? h('span', { className: 'cb-stamp end' }, tr(lang, 'stampEnd'))
           : h('span', { className: 'cb-stamp open' }, tr(lang, 'stampOpen'))
       )
@@ -1520,7 +1602,9 @@ window.__ModuleLoader__.load({
               (c.hit === 'hit' ? '✓ ' : c.hit === 'miss' ? '✗ ' : '? ') + c.found)))
         }
       } else if (ev || legacy || bill.anchorPending || bill.anchorFailed) {
-        stubTitle = tr(lang, 'aiEval')
+        // 门禁未过（或识别还没跑完）时，存根区承载的是「识别」而不是「洞察」
+        const gateOnly = bill.status === 'draft' && (!ev || ev.evalStatus !== 'valid')
+        stubTitle = gateOnly ? tr(lang, 'stubIdentify') : tr(lang, 'aiEval')
         if (bill.anchorPending) {
           const draft = String(bill.anchorDraft || '')
           const phaseTxt = bill.anchorPhase === 'write'
@@ -1539,7 +1623,21 @@ window.__ModuleLoader__.load({
             ev.advice ? h('div', { className: 'cb-ai-advice' }, ev.advice) : null,
             ev.domainReason ? h('div', { className: 'cb-ai-reason' }, ev.domainReason) : null,
             h('div', { className: 'cb-ai-note' }, tr(lang, 'aiDebugNote')),
-            renderBadgeRow(ev, ev.models, true))
+            renderBadgeRow(ev, ev.models, true),
+            (ev.downside && ev.downside.irreversible)
+              ? h('div', { className: 'cb-flag-row' },
+                h('span', { className: 'cb-flag red' }, tr(lang, 'riskIrreversible')))
+              : null)
+        } else if (ev && bill.status === 'draft') {
+          // 门禁未通过的草稿：一句识别结论 + 三条检查（红色只由整卡边框承担）
+          const hasRewrite = Boolean(ev.gateMessage && String(ev.gateMessage).trim())
+          stubBody = h(React.Fragment, null,
+            h('div', { className: 'cb-gate-hit' },
+              ev.evalStatus === 'out_of_scope' ? tr(lang, 'outOfScope') : tr(lang, 'incomplete')),
+            h(GateList, { missing: ev.missing, checks: ev.checks, lang }),
+            hasRewrite ? h('div', { className: 'cb-rewrite' },
+              h('div', { className: 'cb-r-sec', style: { marginBottom: '4px' } }, tr(lang, 'refRewrite')),
+              h('div', null, ev.gateMessage)) : null)
         } else if (legacy) {
           stubBody = h(React.Fragment, null,
             legacy.quote ? h('div', { className: 'cb-ai-advice' }, '「' + legacy.quote + '」') : null,
@@ -1554,12 +1652,8 @@ window.__ModuleLoader__.load({
       }
 
       const todayDue = bill.status === 'open' && isDueToday(bill.dueAt)
-      const dueStr = !bill.dueAt
-        ? (lang === 'en' ? `${tr(lang, 'due')} ${tr(lang, 'unlocked')}` : `${tr(lang, 'unlocked')}${tr(lang, 'due')}`)
-        : todayDue
-          ? tr(lang, 'dueToday')
-          : (lang === 'en' ? `${tr(lang, 'due')} ${mmdd(bill.dueAt)}` : `${mmdd(bill.dueAt)} ${tr(lang, 'due')}`)
-      const dueCls = (!bill.dueAt || todayDue) ? 'warn' : ''
+      const dueStr = dueTextOf(bill, lang)
+      const dueCls = (!bill.dueAt || todayDue || bill.timeEstimated === false) ? 'warn' : ''
       const otherValCls = sv.otherState === 'uncertain' ? 'warn' : sv.otherState === 'none' ? 'muted' : ''
       const hasAiSection = Boolean(stubBody)
       const footNode = h('div', { className: 'cb-foot', style: hasAiSection ? null : { borderTopColor: 'var(--line)', marginTop: actualBlock ? '20px' : '0' } },
@@ -1568,7 +1662,9 @@ window.__ModuleLoader__.load({
             h('span', { className: 'cb-foot-due ' + dueCls }, dueStr)),
           h('span', { className: 'cb-foot-no cb-mono' }, '#BG-' + codeOf(bill))))
 
-      return h('div', { className: 'cb-receipt' + (warnBorder ? ' warn-border' : '') },
+      // 整卡红边只有两种来源：脆弱的通过单、以及门禁未过的草稿（同一套视觉语言）
+      const warnByRule = warnBorder || gateHit
+      return h('div', { className: 'cb-receipt' + (warnByRule ? ' warn-border' : '') },
         // 上半纯白：100% 属于用户的记录（预判 → 投入 → 实际发生与实证）
         h('div', { className: 'cb-r-user' + ((actualBlock || !hasAiSection) ? ' has-actual' : '') },
           verdictPill
@@ -1594,7 +1690,9 @@ window.__ModuleLoader__.load({
           !hasAiSection ? footNode : null),
         // 下半浅灰：唯一 AI 洞察区（结账后覆盖挂账洞察，顶行右侧留空）
         hasAiSection ? h('div', { className: 'cb-r-stub' },
-          h('div', { className: 'cb-r-sec' }, stubTitle),
+          h('div', { className: 'cb-r-sec' + (gateHit ? ' cb-r-sec-row' : '') },
+            h('span', null, stubTitle),
+            gateHit ? h(AutoDelText, { expireAt: bill.expireAt, lang }) : null),
           stubBody,
           footNode) : null)
     }
@@ -2661,6 +2759,9 @@ window.__ModuleLoader__.load({
               { v: 'uncertain', label: tr(lang, 'uncertain') },
               { v: 'locked', label: tr(lang, 'estTerm') },
             ])),
+          // 时间没估也必须有封账日：3 天兜底，当场告知
+          timeMode !== 'locked' ? h('div', { className: 'cb-fallback-hint' },
+            String(tr(lang, 'timeFallbackHint')).replace('{d}', mmdd(endOfDayAfter(Date.now(), FALLBACK_DAYS)))) : null,
           timeMode === 'locked' ? h('div', { className: 'cb-panel' },
             h('div', { className: 'cb-slider-top' },
               h('span', { className: 'cb-tier ' + tt.cls }, tt.label),
@@ -2708,77 +2809,14 @@ window.__ModuleLoader__.load({
     }
 
     /* =========================================================================
-       8. 视图二：事前评估与拦截页（单栏）
+       8. 门禁结论并入挂账单详情页：提交后先成「账单草稿」并立即落盘，
+          识别结论写在同这张票的下半存根区。
        ========================================================================= */
-    function Evaluate({ draft, state, meta, lang = 'zh', onBack, onApplyRewrite, onForce, onRetry }) {
-      const ev = state && state.status === 'ok' ? state.evaluation : null
-      const loading = !state || state.status === 'loading'
-      const failed = state && state.status === 'failed'
-      const gated = ev && ev.evalStatus !== 'valid'
-      const fragile = ev && ev.evalStatus === 'valid' && ev.fragility === '脆弱'
-
-      if (loading) {
-        return h('div', { className: 'cb-card' },
-          h('div', { className: 'cb-step-head' },
-            h('span', { className: 'cb-steptitle' }, tr(lang, 'evalTitle'))),
-          h('div', { className: 'cb-load' }, h('span', { className: 'cb-spin' }), tr(lang, 'generating')))
-      }
-
-      if (failed) {
-        const detail = fmtErr(state.error, lang)
-        return h('div', { className: 'cb-card' },
-          h('div', { className: 'cb-status bad', style: { marginTop: 0 } },
-            h('span', { className: 'd' }),
-            h('span', null, tr(lang, 'genFailed'))),
-          detail ? h('div', { className: 'cb-fail-detail cb-mono', style: { marginBottom: '12px' } }, detail) : null,
-          h('div', { className: 'cb-exp' },
-            h('button', { type: 'button', className: 'cb-btn cb-btn-main', onClick: onRetry }, tr(lang, 'retry')),
-            h('button', { type: 'button', className: 'cb-btn', onClick: onBack }, tr(lang, 'editBack'))))
-      }
-
-      if (gated) {
-        const hasRewrite = Boolean(ev.gateMessage && ev.gateMessage.trim())
-        return h('div', null,
-          h('div', { className: 'cb-subbar' },
-            h('button', { type: 'button', className: 'cb-back', onClick: onBack }, tr(lang, 'backModify')),
-            h('span', { className: 'cb-mono', style: { fontSize: '11.5px', color: 'var(--mid)' } }, tr(lang, 'evalTitle'))),
-          h('div', { className: 'cb-card' },
-            h('div', { className: 'cb-status warn', style: { marginTop: 0 } },
-              h('span', { className: 'd' }),
-              h('span', null, ev.evalStatus === 'out_of_scope' ? tr(lang, 'outOfScope') : tr(lang, 'incomplete'))),
-            h(GateList, { missing: ev.missing, checks: ev.checks, lang }),
-            hasRewrite ? h('div', { className: 'cb-rewrite' },
-              h('div', { className: 'cb-r-sec', style: { marginBottom: '4px' } }, tr(lang, 'refRewrite')),
-              h('div', null, ev.gateMessage)) : null,
-            h('div', { className: 'cb-exp' },
-              hasRewrite ? h('button', { type: 'button', className: 'cb-btn cb-btn-main', onClick: () => onApplyRewrite(ev.gateMessage) }, tr(lang, 'applyRewrite')) : null,
-              h('button', { type: 'button', className: 'cb-btn' + (hasRewrite ? '' : ' cb-btn-main'), onClick: onBack }, tr(lang, 'editBack')))))
-      }
-
-      if (fragile) {
-        const previewDueAt = draft.stake && draft.stake.timeMode === 'locked'
-          ? endOfDayAfter(Date.now(), draft.stake.days)
-          : null
-        const previewBill = {
-          ...draft, id: 'eval', no: (meta.seq || 0) + 1, createdAt: Date.now(), dueAt: previewDueAt, status: 'open', evaluation: ev,
-        }
-        return h('div', { className: 'cb-stage' },
-          h('div', { className: 'cb-subbar' },
-            h('button', { type: 'button', className: 'cb-back', onClick: onBack }, tr(lang, 'backStake')),
-            h('span', { className: 'cb-mono', style: { fontSize: '11.5px', color: 'var(--red)' } }, tr(lang, 'fragileGate'))),
-          h(Paper, { bill: previewBill, lang, warnBorder: true, noStamp: true }),
-          h('div', { className: 'cb-exp' },
-            h('button', { type: 'button', className: 'cb-btn', onClick: onBack }, tr(lang, 'adjustInput')),
-            h('button', { type: 'button', className: 'cb-btn cb-btn-danger', onClick: onForce }, tr(lang, 'forceCommit'))))
-      }
-
-      return null
-    }
 
     /* =========================================================================
        9. 视图三：挂账单 / 结账单详情页（440px 居中舞台 + 顶部返回与删单确认）
        ========================================================================= */
-    function BillScreen({ bill, theme = 'dark', lang = 'zh', aiEnabled = true, exportOpts, backLabel, onBack, onOpenSettle, onDelete, onRetry, onReInsight, onOpenModel }) {
+    function BillScreen({ bill, theme = 'dark', lang = 'zh', aiEnabled = true, exportOpts, backLabel, onBack, onOpenSettle, onDelete, onRetry, onReInsight, onOpenModel, onEditDraft }) {
       const [zoomSrc, setZoomSrc] = useState(null)
       const [confirmDel, setConfirmDel] = useState(false)
       const [confirmRe, setConfirmRe] = useState(false)
@@ -2786,10 +2824,28 @@ window.__ModuleLoader__.load({
       const [exporting, setExporting] = useState(false)
 
       const isSettled = bill.status === 'settled' && Boolean(bill.settle)
+      const isDraft = bill.status === 'draft'
+      const evOf = (bill.evaluation && bill.evaluation.evalStatus) ? bill.evaluation : null
       const hasExistingAi = isSettled
         ? Boolean(bill.reconcile)
         : Boolean((bill.evaluation && bill.evaluation.evalStatus === 'valid') || bill.anchor)
       const aiRunning = Boolean(bill.anchorPending || bill.auditPending)
+
+      // 账单草稿：底部只放「让它变成正式账单 / 放弃它」的动作，不出结账与导出
+      // 账单草稿只有两种：识别没跑完（失败可重试）、没过门禁（返回修改 / 放弃）
+      const draftActions = (() => {
+        if (!isDraft || bill.anchorPending) return null
+        if (bill.anchorFailed) {
+          return [
+            h('button', { key: 'retry', type: 'button', className: 'cb-btn cb-btn-main', onClick: () => onRetry && onRetry('anchor') }, tr(lang, 'retry')),
+            h('button', { key: 'edit', type: 'button', className: 'cb-btn', onClick: onEditDraft }, tr(lang, 'editBack')),
+          ]
+        }
+        return [
+          h('button', { key: 'edit', type: 'button', className: 'cb-btn cb-btn-blue', onClick: onEditDraft }, tr(lang, 'editBack')),
+          h('button', { key: 'drop', type: 'button', className: 'cb-btn cb-btn-danger', onClick: () => setConfirmDel(true) }, tr(lang, 'discard')),
+        ]
+      })()
 
       const openReModal = () => {
         setConfirmRe(true)
@@ -2813,18 +2869,22 @@ window.__ModuleLoader__.load({
           h('button', { type: 'button', className: 'cb-back', onClick: onBack }, backLabel || tr(lang, 'backBills')),
           h('div', { className: 'cb-subbar-r' },
             h('span', { className: 'cb-mono', style: { fontSize: '11.5px', color: 'var(--dim)' } }, '#BG-' + codeOf(bill)),
-            (aiEnabled && onReInsight) ? h('button', {
+            (aiEnabled && onReInsight && !isDraft) ? h('button', {
               type: 'button', className: 'cb-act-link', disabled: aiRunning, onClick: openReModal,
             }, aiRunning ? tr(lang, 'reInsightRunning') : tr(lang, hasExistingAi ? 'reInsight' : 'addInsight')) : null,
             onDelete ? h('button', {
               type: 'button', className: 'cb-del-link', onClick: () => setConfirmDel(true),
             }, tr(lang, 'delBtn')) : null)),
         h(Paper, { bill, lang, onRetry, onZoomImg: setZoomSrc, onOpenModel }),
-        h('div', { className: 'cb-exp' },
-          bill.status === 'open'
-            ? h('button', { type: 'button', className: 'cb-btn cb-btn-main', onClick: onOpenSettle }, tr(lang, 'toSettle'))
-            : null,
-          h('button', { type: 'button', className: 'cb-btn', disabled: exporting, onClick: doExport }, exporting ? tr(lang, 'savingImg') : tr(lang, 'saveImg'))),
+        (() => {
+          const row = (isDraft ? (draftActions || []) : [
+            bill.status === 'open'
+              ? h('button', { key: 'settle', type: 'button', className: 'cb-btn cb-btn-main', onClick: onOpenSettle }, tr(lang, 'toSettle'))
+              : null,
+            h('button', { key: 'save', type: 'button', className: 'cb-btn', disabled: exporting, onClick: doExport }, exporting ? tr(lang, 'savingImg') : tr(lang, 'saveImg')),
+          ]).filter(Boolean)
+          return row.length ? h('div', { className: 'cb-exp' }, row) : null
+        })(),
         zoomSrc ? h('div', { className: 'cb-lightbox', onClick: () => setZoomSrc(null) },
           h('img', { src: zoomSrc, alt: tr(lang, 'evidenceAlt') })) : null,
         pngPreview ? h('div', { className: 'cb-png-overlay' },
@@ -2846,14 +2906,15 @@ window.__ModuleLoader__.load({
               }, tr(lang, 'confirmReInsight'))))) : null,
         confirmDel ? h('div', { className: 'cb-modal-mask', onClick: () => setConfirmDel(false) },
           h('div', { className: 'cb-modal', onClick: e => e.stopPropagation() },
-            h('div', { className: 'cb-modal-t' }, `${tr(lang, 'delTitle')} · #BG-${codeOf(bill)}`),
-            h('div', { className: 'cb-modal-d' }, tr(lang, 'delDesc')),
+            h('div', { className: 'cb-modal-t' }, `${tr(lang, isDraft ? 'discardTitle' : 'delTitle')} · #BG-${codeOf(bill)}`),
+            h('div', { className: 'cb-modal-d' }, tr(lang, isDraft ? 'discardDesc' : 'delDesc')),
+            (isDraft && bill.expireAt) ? h('div', { className: 'cb-modal-d', style: { marginTop: '6px' } }, h(AutoDelText, { expireAt: bill.expireAt, lang })) : null,
             h('div', { className: 'cb-modal-act' },
               h('button', { type: 'button', className: 'cb-btn', onClick: () => setConfirmDel(false) }, tr(lang, 'cancel')),
               h('button', {
                 type: 'button', className: 'cb-btn cb-btn-danger',
                 onClick: () => { setConfirmDel(false); onDelete(bill.id) },
-              }, tr(lang, 'confirmDel'))))) : null)
+              }, tr(lang, isDraft ? 'discard' : 'confirmDel'))))) : null)
     }
 
     /* =========================================================================
@@ -3058,15 +3119,20 @@ window.__ModuleLoader__.load({
       const ev = bill.evaluation || {}
       const minimal = density === 'minimal'
       const facts = listFactsOf(bill)
+      // 门禁未过的草稿：整行淡红底、不挂状态胶囊，右侧直接给自动删除倒计时
+      const gateFailed = bill.status === 'draft' && Boolean(bill.expireAt)
       const todayDue = bill.status === 'open' && isDueToday(bill.dueAt)
-      const dueStr = !bill.dueAt
-        ? (lang === 'en' ? `${tr(lang, 'due')} ${tr(lang, 'unlocked')}` : `${tr(lang, 'unlocked')}${tr(lang, 'due')}`)
-        : todayDue
-          ? tr(lang, 'dueToday')
-          : (lang === 'en' ? `${tr(lang, 'due')} ${mmdd(bill.dueAt)}` : `${mmdd(bill.dueAt)} ${tr(lang, 'due')}`)
+      const dueStr = dueTextOf(bill, lang)
 
       let statusNode
-      if (bill.status === 'open') {
+      if (gateFailed) {
+        statusNode = h(AutoDelText, { expireAt: bill.expireAt, lang, cls: 'cb-list-rt' })
+      } else if (bill.status === 'draft') {
+        // 草稿区里只剩两种：正在识别 / 通过门禁但需你确认
+        statusNode = bill.anchorPending
+          ? h('span', { className: 'cb-pill skip' }, tr(lang, 'draftChecking'))
+          : h('span', { className: 'cb-pill draft' }, tr(lang, 'draftConfirm'))
+      } else if (bill.status === 'open') {
         statusNode = h('span', { className: 'cb-pill open' }, tr(lang, 'open'))
       } else if (bill.status === 'settled') {
         statusNode = h('span', { className: 'cb-pill ' + (bill.verdict === 'win' ? 'win' : 'lose') }, tr(lang, bill.verdict === 'win' ? 'win' : 'lose'))
@@ -3078,7 +3144,7 @@ window.__ModuleLoader__.load({
         h('span', { className: 'no cb-mono' }, mmdd(bill.createdAt || Date.now())),
         h('div', { className: 'main' },
           h('div', { className: 'claim' }, bill.claim || ''),
-          minimal ? null : h('div', { className: 'meta' },
+          (minimal || gateFailed) ? null : h('div', { className: 'meta' },
             h('span', { className: 'cb-mono' + (todayDue ? ' cb-due-today' : '') }, dueStr),
             facts.over ? h(React.Fragment, null,
               h('span', { className: 'cb-fact-sep' }, '·'),
@@ -3106,28 +3172,37 @@ window.__ModuleLoader__.load({
       const openMetaLbl = openSort === 'due-desc' ? tr(lang, 'dueDesc') : openSort === 'created-desc' ? tr(lang, 'createdDesc') : tr(lang, 'dueAsc')
       const closedMetaLbl = closedSort === 'created-asc' ? tr(lang, 'createdAsc') : tr(lang, 'createdDesc')
 
-      const active = db.bills.filter(b => b.status !== 'void')
+      const draftList = db.bills.filter(b => b.status === 'draft').sort(byCreatedDesc)
+      const active = db.bills.filter(b => b.status !== 'void' && b.status !== 'draft')
       const openList = active.filter(b => b.status === 'open').sort(openCmp)
       const doneList = active.filter(b => b.status !== 'open').sort(closedCmp)
       const timeList = [...active].sort(closedCmp)
 
       let listNode
-      if (!active.length) {
+      if (!active.length && !draftList.length) {
         listNode = h('div', { className: 'cb-empty' }, tr(lang, 'emptyBills'))
-      } else if (sortMode === 'time') {
-        listNode = h('div', { className: 'cb-list' }, timeList.map(b => h(BillRow, { key: b.id, bill: b, density, lang, onOpen })))
       } else {
-        listNode = h(React.Fragment, null,
-          openList.length ? h(React.Fragment, null,
-            h('div', { className: 'cb-grp-head' },
-              h('span', { className: 'cb-grp-title' }, h('span', { className: 'cb-grp-dot' }), tr(lang, 'openGrp') + ' · ' + openList.length),
-              h('span', { className: 'cb-grp-meta' }, openMetaLbl)),
-            h('div', { className: 'cb-list' }, openList.map(b => h(BillRow, { key: b.id, bill: b, density, lang, onOpen })))) : null,
-          doneList.length ? h(React.Fragment, null,
-            h('div', { className: 'cb-grp-head' + (openList.length ? ' second' : '') },
-              h('span', { className: 'cb-grp-title' }, h('span', { className: 'cb-grp-dot done' }), tr(lang, 'doneGrp') + ' · ' + doneList.length),
-              h('span', { className: 'cb-grp-meta' }, closedMetaLbl)),
-            h('div', { className: 'cb-list' }, doneList.map(b => h(BillRow, { key: b.id, bill: b, density, lang, onOpen })))) : null)
+        const draftGrp = draftList.length ? h(React.Fragment, null,
+          h('div', { className: 'cb-grp-head' },
+            h('span', { className: 'cb-grp-title' }, h('span', { className: 'cb-grp-dot draft' }), tr(lang, 'draftGrp') + ' · ' + draftList.length),
+            h('span', { className: 'cb-grp-meta' }, tr(lang, 'createdDesc'))),
+          h('div', { className: 'cb-draft-zone' }, draftList.map(b => h(BillRow, { key: b.id, bill: b, density, lang, onOpen })))) : null
+        if (sortMode === 'time') {
+          listNode = h(React.Fragment, null, draftGrp,
+            h('div', { className: 'cb-list' }, timeList.map(b => h(BillRow, { key: b.id, bill: b, density, lang, onOpen }))))
+        } else {
+          listNode = h(React.Fragment, null, draftGrp,
+            openList.length ? h(React.Fragment, null,
+              h('div', { className: 'cb-grp-head' + (draftList.length ? ' second' : '') },
+                h('span', { className: 'cb-grp-title' }, h('span', { className: 'cb-grp-dot' }), tr(lang, 'openGrp') + ' · ' + openList.length),
+                h('span', { className: 'cb-grp-meta' }, openMetaLbl)),
+              h('div', { className: 'cb-list' }, openList.map(b => h(BillRow, { key: b.id, bill: b, density, lang, onOpen })))) : null,
+            doneList.length ? h(React.Fragment, null,
+              h('div', { className: 'cb-grp-head' + (openList.length || draftList.length ? ' second' : '') },
+                h('span', { className: 'cb-grp-title' }, h('span', { className: 'cb-grp-dot done' }), tr(lang, 'doneGrp') + ' · ' + doneList.length),
+                h('span', { className: 'cb-grp-meta' }, closedMetaLbl)),
+              h('div', { className: 'cb-list' }, doneList.map(b => h(BillRow, { key: b.id, bill: b, density, lang, onOpen })))) : null)
+        }
       }
 
       return h('div', { className: 'cb-card' },
@@ -3472,7 +3547,7 @@ window.__ModuleLoader__.load({
 
       const now = Date.now()
       const cutoff = range === '30' ? now - 30 * 86400000 : range === '90' ? now - 90 * 86400000 : 0
-      const bills = (db.bills || []).filter(b => b.status !== 'void' && (!cutoff || (b.createdAt || 0) >= cutoff))
+      const bills = (db.bills || []).filter(b => b.status !== 'void' && b.status !== 'draft' && (!cutoff || (b.createdAt || 0) >= cutoff))
       const total = bills.length
 
       // 1. 纯代码计算的确定性硬事实
@@ -3689,6 +3764,24 @@ window.__ModuleLoader__.load({
       const hitColor = hitRate === null ? 'var(--dim)' : 'var(--ink)'
       const barPct = n => (total ? `${(n / total) * 100}%` : '0%')
 
+      // 第 4 层：识别硬统计（按天累计的门禁结论，纯代码，不做判断）
+      const gateAll = (db && db.meta && db.meta.gate) || {}
+      const gateDayTs = k => {
+        const s = String(k)
+        return new Date(2000 + Number(s.slice(0, 2)), Number(s.slice(2, 4)) - 1, Number(s.slice(4, 6))).getTime()
+      }
+      const gateSum = { v: 0, i: 0, o: 0, d: 0 }
+      Object.keys(gateAll).forEach(k => {
+        if (cutoff && gateDayTs(k) < cutoff) return
+        const g = gateAll[k] || {}
+        gateSum.v += Number(g.v) || 0
+        gateSum.i += Number(g.i) || 0
+        gateSum.o += Number(g.o) || 0
+        gateSum.d += Number(g.d) || 0
+      })
+      const gateChecks = gateSum.v + gateSum.i + gateSum.o
+      const gatePassRate = gateChecks ? Math.round((gateSum.v / gateChecks) * 100) : null
+
       return h('div', { className: 'cb-rv-wrap' },
         // === 第 1 层：方案 A 横向仪表带 + 三色状态分段条 ===
         h('section', null,
@@ -3797,7 +3890,34 @@ window.__ModuleLoader__.load({
                   h('span', null, en ? `${modelRanking.length} models triggered` : `共命中 ${modelRanking.length} 条巨人经验`),
                   h('button', { type: 'button', className: 'cb-rv-link', onClick: () => setShowAllModels(v => !v) },
                     showAllModels ? tr(lang, 'collapse') : `${tr(lang, 'rvShowAll')} (${modelRanking.length})`)) : null)
-              : h('div', { className: 'cb-empty', style: { padding: '22px 14px' } }, tr(lang, 'rvModelEmpty')))))
+              : h('div', { className: 'cb-empty', style: { padding: '22px 14px' } }, tr(lang, 'rvModelEmpty')))),
+
+        // === 第 4 层：识别硬统计（门禁结论分布，纯代码，不做判断） ===
+        h('section', null,
+          h('div', { className: 'cb-rv-sec' },
+            h('span', { className: 'cb-rv-stitle' }, tr(lang, 'rvGateSec')),
+            h('span', { className: 'cb-rv-shint' }, tr(lang, 'rvGateHint'))),
+          h('div', { className: 'cb-rv-card' },
+            gateChecks || gateSum.d
+              ? h(React.Fragment, null,
+                h('div', { className: 'cb-rv-kpis' },
+                  h('div', { className: 'cb-rv-kpi' },
+                    h('div', { className: 'cb-rv-kv cb-mono', style: { color: gatePassRate === null ? 'var(--dim)' : 'var(--ink)' } }, gatePassRate === null ? '—' : gatePassRate + '%'),
+                    h('div', { className: 'cb-rv-kl' }, tr(lang, 'rvGatePass'))),
+                  h('div', { className: 'cb-rv-kpi' },
+                    h('div', { className: 'cb-rv-kv cb-mono' }, gateSum.i),
+                    h('div', { className: 'cb-rv-kl' }, tr(lang, 'rvGateIncomplete'))),
+                  h('div', { className: 'cb-rv-kpi' },
+                    h('div', { className: 'cb-rv-kv cb-mono' }, gateSum.o),
+                    h('div', { className: 'cb-rv-kl' }, tr(lang, 'rvGateOut'))),
+                  h('div', { className: 'cb-rv-kpi' },
+                    h('div', { className: 'cb-rv-kv cb-mono', style: { color: gateSum.d ? 'var(--red)' : 'var(--dim)' } }, gateSum.d),
+                    h('div', { className: 'cb-rv-kl' }, tr(lang, 'rvGateAutoDel')))),
+                h('div', { className: 'cb-rv-bar-wrap' },
+                  h('div', { className: 'cb-rv-foot' },
+                    h('span', null, String(tr(lang, 'rvGateTotal')).replace('{n}', String(gateChecks))),
+                    h('span', { className: 'cb-rv-foot-r' }, ''))))
+              : h('div', { className: 'cb-empty', style: { padding: '22px 14px' } }, tr(lang, 'rvGateEmpty')))))
     }
 
     /* =========================================================================
@@ -4299,7 +4419,7 @@ window.__ModuleLoader__.load({
     }
 
     const billsForModel = (bills, modelId) => {
-      const list = (bills || []).filter(b => b.status !== 'void' && ((b.evaluation && b.evaluation.evalStatus === 'valid') || b.reconcile))
+      const list = (bills || []).filter(b => b.status !== 'void' && b.status !== 'draft' && ((b.evaluation && b.evaluation.evalStatus === 'valid') || b.reconcile))
       if (modelId === 'decision-quad') return list
       return list.filter(b => {
         const ev = b.evaluation || {}
@@ -4560,13 +4680,12 @@ window.__ModuleLoader__.load({
       const [modelsCatalog, setModelsCatalog] = useState(FALLBACK_MODELS)
       const [modelGroup, setModelGroup] = useState('all')
       const [formKey, setFormKey] = useState(0)
-      const [draft, setDraft] = useState(null)
-      const [evalState, setEvalState] = useState(null)
+      const [editDraftId, setEditDraftId] = useState(null)
       const [drawerOpen, setDrawerOpen] = useState(false)
       const [tick, setTick] = useState(0)
       const saveTimer = useRef(null)
       const hydratedRef = useRef(false)
-      const evalReqId = useRef(0)
+      const bootAt = useRef(Date.now())
       const touchStart = useRef(null)
       const rootRef = useRef(null)
       const fileInputRef = useRef(null)
@@ -4774,10 +4893,63 @@ window.__ModuleLoader__.load({
         })
       }, [patchBill, lang])
 
-      const retryAnchor = useCallback((bill, isReeval = true) => {
+      // 识别统计：按天累计门禁结论（v 通过 / i 要素残缺 / o 非行动预判 / d 自动删除）
+      // 识别统计：既存本地，也落盘 stats.json（换设备 / 清缓存不丢）
+      const gateSyncRef = useRef(null)
+      const pushGateStats = useCallback(gate => {
+        if (gateSyncRef.current) clearTimeout(gateSyncRef.current)
+        gateSyncRef.current = setTimeout(() => {
+          api('/cognitive-bill-api/stats', { gate }).catch(() => {})
+        }, 1200)
+      }, [])
+
+      const bumpGate = useCallback(kind => {
+        const key = yymmdd(Date.now())
+        setDb(cur => {
+          const gate = { ...(cur.meta.gate || {}) }
+          const day = { v: 0, i: 0, o: 0, d: 0, ...(gate[key] || {}) }
+          day[kind] = (day[kind] || 0) + 1
+          gate[key] = day
+          const next = { ...cur, meta: { ...cur.meta, gate } }
+          save(next)
+          backup(next)
+          pushGateStats(gate)
+          return next
+        })
+      }, [backup, pushGateStats])
+
+      // 启动时把磁盘上的统计并回本地（按天取较大值，计数器只增不减）
+      useEffect(() => {
+        let alive = true
+        apiGet('/cognitive-bill-api/stats').then(r => {
+          if (!alive || !r || !r.ok || !r.gate) return
+          const disk = r.gate
+          if (!Object.keys(disk).length) return
+          setDb(cur => {
+            const gate = { ...(cur.meta.gate || {}) }
+            Object.keys(disk).forEach(k => {
+              const a = { v: 0, i: 0, o: 0, d: 0, ...(gate[k] || {}) }
+              const b = { v: 0, i: 0, o: 0, d: 0, ...(disk[k] || {}) }
+              gate[k] = { v: Math.max(a.v, b.v), i: Math.max(a.i, b.i), o: Math.max(a.o, b.o), d: Math.max(a.d, b.d) }
+            })
+            const next = { ...cur, meta: { ...cur.meta, gate } }
+            save(next)
+            return next
+          })
+        }).catch(() => {})
+        return () => { alive = false }
+      }, [])
+
+      /* 挂账洞察通道：草稿与历史账单共用。
+         请求由 App 层持有、只按 bill.id 回写，所以切换任何页面都不会中断或丢结果。 */
+      const runAnchor = useCallback((bill, opts = {}) => {
+        if (!bill || !bill.id) return
+        const isDraft = bill.status === 'draft'
+        const isReeval = opts.reeval === true
         patchBill(bill.id, {
           anchorPending: true, anchorFailed: false, anchorError: '',
           anchorDraft: '', anchorPhase: 'gate', pendingAt: Date.now(),
+          expireAt: null,
         })
         const payload = {
           claim: bill.claim,
@@ -4799,10 +4971,24 @@ window.__ModuleLoader__.load({
           if (finished) return
           finished = true
           if (ev && ev.evalStatus === 'valid') {
+            const finalCtrl = Boolean(ev.inputControllable)
+            const normalized = { ...ev, inputControllable: finalCtrl }
+            // 过门禁即入账
             patchBill(bill.id, {
-              evaluation: ev, anchorPending: false, anchorFailed: false, anchorError: '',
-              anchorDraft: '', anchorPhase: '',
+              evaluation: normalized, anchorPending: false, anchorFailed: false,
+              anchorError: '', anchorDraft: '', anchorPhase: '',
+              expireAt: null,
+              ...(isDraft ? { status: 'open' } : {}),
             })
+            if (!isReeval) bumpGate('v')
+          } else if (isDraft) {
+            // 草稿没过门禁：内容保留在草稿区里，等用户改写入账或放弃
+            patchBill(bill.id, {
+              evaluation: ev || null, anchorPending: false, anchorFailed: false,
+              anchorError: '', anchorDraft: '', anchorPhase: '',
+              expireAt: Date.now() + AUTO_DEL_MS,
+            })
+            if (!isReeval) bumpGate(ev && ev.evalStatus === 'out_of_scope' ? 'o' : 'i')
           } else {
             patchBill(bill.id, {
               evaluation: ev || null, anchorPending: false, anchorFailed: true,
@@ -4845,20 +5031,20 @@ window.__ModuleLoader__.load({
           if (!gotDelta) plain()
           else fail('stream-incomplete')
         })
-      }, [patchBill, lang, prefs.evidenceImages])
+      }, [patchBill, lang, bumpGate])
 
       const reInsightBill = useCallback((bill, opts) => {
         if (!bill) return
-        if (opts && opts.anchor) retryAnchor(bill, true)
+        if (opts && opts.anchor) runAnchor(bill, { reeval: true })
         if (opts && opts.audit && bill.settle) requestAudit(bill)
-      }, [retryAnchor, requestAudit])
+      }, [runAnchor, requestAudit])
 
-      const commitBill = useCallback((d, ev) => {
+      const commitBill = useCallback((d, ev, opts = {}) => {
         const now = Date.now()
         const billId = id()
-        const dueAt = d.stake && d.stake.timeMode === 'locked'
-          ? endOfDayAfter(now, d.stake.days)
-          : null
+        const asDraft = opts.draft === true
+        const timeEstimated = Boolean(d.stake && d.stake.timeMode === 'locked')
+        const dueAt = endOfDayAfter(now, timeEstimated ? d.stake.days : FALLBACK_DAYS)
         setDb(cur => {
           const nextNo = (cur.meta.seq || 0) + 1
           const code = nextDayCode(now, cur.bills)
@@ -4870,10 +5056,15 @@ window.__ModuleLoader__.load({
             stake: d.stake,
             evaluation: ev || null,
             anchor: null,
-            status: 'open',
+            status: asDraft ? 'draft' : 'open',
             createdAt: now,
             dueAt,
+            timeEstimated,
             settle: null, reconcile: null, verdict: null,
+            ...(asDraft ? {
+              anchorPending: true, anchorFailed: false, anchorError: '',
+              anchorDraft: '', anchorPhase: 'gate', pendingAt: now,
+            } : {}),
           }
           const next = { ...cur, bills: [bill, ...cur.bills], meta: { ...cur.meta, seq: nextNo } }
           save(next)
@@ -4883,61 +5074,43 @@ window.__ModuleLoader__.load({
         return billId
       }, [backup])
 
-      const cancelEval = useCallback(() => {
-        evalReqId.current += 1
-      }, [])
-
       const aiEnabled = prefs.aiEnabled !== false
 
-      const startEvaluate = d => {
+      /* 提交：先把填好的内容立刻落盘成账单（草稿态），AI 洞察在后台补。
+         用户提交完就能离开，切页、刷新、开别的账单都不会再丢内容。 */
+      const submitBill = d => {
+        setFormKey(k => k + 1)
         if (!aiEnabled) {
           const billId = commitBill(d, null)
-          setDraft(null)
-          setEvalState(null)
+          setEditDraftId(null)
           setView({ k: 'bill', id: billId, from: 'list' })
           return
         }
-        const reqId = ++evalReqId.current
-        setDraft(d)
-        setEvalState({ status: 'loading' })
-        setView({ k: 'evaluate' })
-        const frontOk = stakesJudge(d.stake).ok
-        api('/cognitive-bill-api/skill-a', {
-          claim: d.claim, stake: d.stake, frontControllable: frontOk, lang,
-        }).then(r => {
-          if (evalReqId.current !== reqId) return
-          if (!r || !r.ok || !r.evaluation) {
-            setEvalState({ status: 'failed', error: (r && r.error) || '' })
-            return
-          }
-          const raw = r.evaluation
-          // 尊重后台已结合场景清洗的 inputControllable，仅做结构公式一致兜底
-          const finalCtrl = Boolean(raw.inputControllable)
-          const forcedFrag = (!finalCtrl || raw.domain === '左肥尾' || raw.domain === '双侧肥尾')
-            ? '脆弱'
-            : (raw.fragility || (raw.domain === '右肥尾' ? '反脆弱' : '强韧'))
-          const ev = raw.evalStatus === 'valid'
-            ? { ...raw, inputControllable: finalCtrl, fragility: forcedFrag }
-            : raw
-          setEvalState({ status: 'ok', evaluation: ev })
-          if (ev.evalStatus === 'valid' && ev.fragility !== '脆弱') {
-            const billId = commitBill(d, ev)
-            setDraft(null)
-            setEvalState(null)
-            setView({ k: 'bill', id: billId, from: 'list' })
-          }
-        }).catch(e => {
-          if (evalReqId.current !== reqId) return
-          setEvalState({ status: 'failed', error: String((e && e.message) || e) })
-        })
+        const editingId = editDraftId
+        if (editingId) {
+          // 改写已有草稿：原地更新同一张单，不新增编号
+          const timeEstimated = Boolean(d.stake && d.stake.timeMode === 'locked')
+          const dueAt = endOfDayAfter(Date.now(), timeEstimated ? d.stake.days : FALLBACK_DAYS)
+          patchBill(editingId, {
+            claim: d.claim, stake: d.stake, dueAt, timeEstimated,
+            evaluation: null, anchorFailed: false, anchorError: '', expireAt: null,
+          })
+          setEditDraftId(null)
+          setView({ k: 'bill', id: editingId, from: 'list' })
+          runAnchor({ id: editingId, claim: d.claim, stake: d.stake, status: 'draft' })
+          return
+        }
+        const billId = commitBill(d, null, { draft: true })
+        setView({ k: 'bill', id: billId, from: 'list' })
+        runAnchor({ id: billId, claim: d.claim, stake: d.stake, status: 'draft' })
       }
 
-      const forceCommit = () => {
-        if (!draft || !evalState || evalState.status !== 'ok') return
-        const billId = commitBill(draft, evalState.evaluation)
-        setDraft(null)
-        setEvalState(null)
-        setView({ k: 'bill', id: billId, from: 'list' })
+      // 改写入账：带着草稿内容回表单，提交时原地更新这张草稿
+      const editDraft = bill => {
+        if (!bill) return
+        setEditDraftId(bill.id)
+        setFormKey(k => k + 1)
+        setView({ k: 'new' })
       }
 
       const settleBill = (bill, payload) => {
@@ -4957,27 +5130,79 @@ window.__ModuleLoader__.load({
       }
 
       const openNewBill = () => {
-        cancelEval()
-        setDraft(null)
-        setEvalState(null)
+        setEditDraftId(null)
         setFormKey(k => k + 1)
         setView({ k: 'new' })
       }
 
-      // 应用重启后，超过 60 秒还挂着的 pending 收掉并置 Failed 以保留重试入口
+      // 门禁未过的草稿到点自动删除（不跳转、不打断当前页面，除非正看着这张单）
+      const dropDraft = useCallback(billId => {
+        setDb(cur => {
+          const bills = cur.bills.filter(b => b.id !== billId)
+          const next = { ...cur, bills }
+          save(next)
+          backup(next, { immediate: true, allowEmpty: bills.length === 0 })
+          return next
+        })
+        api('/cognitive-bill-api/delete-files', { billId }).catch(() => {})
+        setView(cur => (cur.k === 'bill' && cur.id === billId ? { k: 'list' } : cur))
+        bumpGate('d')
+      }, [backup, bumpGate])
+
+      // 上一次会话遗留的 pending 一定是断掉的请求（刷新/重启/切走插件都会中断流）：
+      // 草稿自动续跑（用户不需要看到"失败"），其余账单收成失败态并保留重试入口；
+      // 本会话内启动的请求（pendingAt > bootAt）不动。
       useEffect(() => {
-        const now = Date.now()
+        const boot = bootAt.current
         db.bills.forEach(b => {
+          // 历史无期限单：按开单日 + 3 天补封账日（否则永远不结账）
+          if (b.status === 'open' && !b.dueAt) {
+            patchBill(b.id, { dueAt: endOfDayAfter(b.createdAt || Date.now(), FALLBACK_DAYS), timeEstimated: false })
+            return
+          }
+          // 门禁未过的草稿：补齐自动删除时间戳（老草稿按当前时刻起算）
+          if (b.status === 'draft' && b.evaluation && b.evaluation.evalStatus !== 'valid' && !b.expireAt && !b.anchorPending) {
+            patchBill(b.id, { expireAt: Date.now() + AUTO_DEL_MS })
+            return
+          }
           if (!(b.anchorPending || b.auditPending)) return
-          if (now - (b.pendingAt || 0) <= 60000) return
+          if ((b.pendingAt || 0) > boot) return
+          // 草稿期被中断：直接续跑一次，不落到失败态
+          if (b.status === 'draft' && b.anchorPending && !b.auditPending) {
+            runAnchor(b, { reeval: false })
+            return
+          }
           const patch = {}
-          if (b.anchorPending) { patch.anchorPending = false; patch.anchorFailed = true; patch.anchorDraft = ''; patch.anchorPhase = '' }
-          if (b.auditPending) { patch.auditPending = false; patch.auditFailed = true }
+          if (b.anchorPending) {
+            patch.anchorPending = false
+            patch.anchorFailed = true
+            patch.anchorError = b.anchorError || 'stream-interrupted'
+            patch.anchorDraft = ''
+            patch.anchorPhase = ''
+          }
+          if (b.auditPending) {
+            patch.auditPending = false
+            patch.auditFailed = true
+            patch.auditError = b.auditError || 'stream-interrupted'
+          }
           patch.auditDraft = ''
           patch.auditPhase = ''
           patchBill(b.id, patch)
         })
-      }, [])
+      }, [db.bills, patchBill, runAnchor])
+
+      // 到点自动删除门禁未过的草稿（只在存在带倒计时的草稿时跑秒表）
+      useEffect(() => {
+        if (!db.bills.some(b => b.status === 'draft' && b.expireAt)) return undefined
+        const timer = setInterval(() => {
+          const now = Date.now()
+          db.bills.forEach(b => {
+            if (b.status !== 'draft' || !b.expireAt || now < b.expireAt) return
+            dropDraft(b.id)
+          })
+        }, 1000)
+        return () => clearInterval(timer)
+      }, [db.bills, dropDraft])
 
       // 定时轻扫，确保页面长期打开跨过 23:59 也能自动判逃单
       useEffect(() => {
@@ -4994,7 +5219,7 @@ window.__ModuleLoader__.load({
         })
       }, [db.bills, tick, patchBill])
 
-      const activeBillsCount = db.bills.filter(b => b.status !== 'void').length
+      const activeBillsCount = db.bills.filter(b => b.status !== 'void' && b.status !== 'draft').length
 
       const current = (view.k === 'bill' || view.k === 'settle')
         ? db.bills.find(b => b.id === view.id)
@@ -5019,7 +5244,6 @@ window.__ModuleLoader__.load({
         : view.k === 'model' ? ((currentModelItem && (currentModelItem[lang] || currentModelItem.zh) && (currentModelItem[lang] || currentModelItem.zh).name) || tr(lang, 'models'))
         : view.k === 'settings' ? tr(lang, 'settings')
         : view.k === 'new' ? tr(lang, 'newBillTitle')
-        : view.k === 'evaluate' ? tr(lang, 'evalTitle')
         : view.k === 'settle' ? tr(lang, 'settleTitle')
         : tr(lang, 'bills')
 
@@ -5041,7 +5265,7 @@ window.__ModuleLoader__.load({
               ['list', 'review'].map(k => h('button', {
                 key: k, type: 'button',
                 className: 'cb-tab' + (activeTab === k ? ' on' : ''),
-                onClick: () => { cancelEval(); setView({ k }) },
+                onClick: () => setView({ k }),
               }, k === 'list' ? `${tr(lang, 'bills')} ${activeBillsCount}` : tr(lang, 'review'))))),
           h('div', { className: 'cb-bar-r' },
             h('button', {
@@ -5050,7 +5274,6 @@ window.__ModuleLoader__.load({
               'aria-label': tr(lang, 'settings'),
               title: tr(lang, 'settings'),
               onClick: () => {
-                cancelEval()
                 setDrawerOpen(false)
                 setView(cur => (cur.k === 'settings' ? { k: 'list' } : { k: 'settings' }))
               },
@@ -5064,15 +5287,15 @@ window.__ModuleLoader__.load({
           h('nav', { className: 'cb-drawer-nav' },
             h('button', {
               type: 'button', className: 'cb-drawer-item' + (activeTab === 'list' && view.k !== 'new' && view.k !== 'settings' ? ' on' : ''),
-              onClick: () => { cancelEval(); setDrawerOpen(false); setView({ k: 'list' }) },
+              onClick: () => { setDrawerOpen(false); setView({ k: 'list' }) },
             }, h('span', null, tr(lang, 'bills')), h('span', { className: 'cb-mono', style: { fontSize: '12px', color: 'var(--dim)' } }, activeBillsCount)),
             h('button', {
               type: 'button', className: 'cb-drawer-item' + (activeTab === 'review' ? ' on' : ''),
-              onClick: () => { cancelEval(); setDrawerOpen(false); setView({ k: 'review' }) },
+              onClick: () => { setDrawerOpen(false); setView({ k: 'review' }) },
             }, h('span', null, tr(lang, 'review'))),
             h('button', {
               type: 'button', className: 'cb-drawer-item' + (activeTab === 'models' ? ' on' : ''),
-              onClick: () => { cancelEval(); setDrawerOpen(false); setView({ k: 'models' }) },
+              onClick: () => { setDrawerOpen(false); setView({ k: 'models' }) },
             }, h('span', null, tr(lang, 'models')), h('span', { className: 'cb-mono', style: { fontSize: '12px', color: 'var(--dim)' } }, totalModelsCount))),
           h('div', { className: 'cb-drawer-foot' },
             h('span', null, tr(lang, 'app')),
@@ -5102,21 +5325,20 @@ window.__ModuleLoader__.load({
           onBack: () => setView({ k: 'list' }),
         })
       } else if (view.k === 'new') {
+        const editing = editDraftId ? db.bills.find(b => b.id === editDraftId) || null : null
+        const initial = editing
         body = h(NewBill, {
           key: formKey,
-          initial: draft,
+          initial,
           lang,
           aiEnabled,
-          onCancel: () => { cancelEval(); setView({ k: 'list' }) },
-          onCreate: startEvaluate,
-        })
-      } else if (view.k === 'evaluate' && draft) {
-        body = h(Evaluate, {
-          draft, state: evalState, meta: db.meta, lang,
-          onBack: () => { cancelEval(); setEvalState(null); setFormKey(k => k + 1); setView({ k: 'new' }) },
-          onApplyRewrite: msg => { cancelEval(); setDraft({ ...draft, claim: String(msg || '').slice(0, MAX_CLAIM) }); setEvalState(null); setFormKey(k => k + 1); setView({ k: 'new' }) },
-          onForce: forceCommit,
-          onRetry: () => startEvaluate(draft),
+          onCancel: () => {
+            const backTo = editDraftId
+            setEditDraftId(null)
+            if (backTo) setView({ k: 'bill', id: backTo, from: 'list' })
+            else setView({ k: 'list' })
+          },
+          onCreate: submitBill,
         })
       } else if (view.k === 'bill' && current) {
         const fromReview = view.from === 'review'
@@ -5143,9 +5365,10 @@ window.__ModuleLoader__.load({
           },
           onRetry: kind => {
             const b = db.bills.find(x => x.id === current.id) || current
-            if (kind === 'anchor') retryAnchor(b, true)
+            if (kind === 'anchor') runAnchor(b, { reeval: b.status !== 'draft' })
             if (kind === 'audit') requestAudit(b)
           },
+          onEditDraft: () => editDraft(current),
           onOpenModel: mid => setView({ k: 'model', id: mid, from: 'bill', billId: current.id, billFrom: view.from || 'list' }),
         })
       } else if (view.k === 'settle' && current) {

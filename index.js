@@ -20,6 +20,7 @@ const ROOT_DIR = existsSync(LEGACY_ROOT_DIR) ? LEGACY_ROOT_DIR : DEFAULT_ROOT_DI
 const ATTACH_DIR = path.join(ROOT_DIR, 'attachments')
 const SETTINGS_FILE = path.join(ROOT_DIR, 'settings.json')
 const BILLS_FILE = path.join(ROOT_DIR, 'bills.jsonl')
+const STATS_FILE = path.join(ROOT_DIR, 'stats.json')
 const MAX_BODY = 12 * 1024 * 1024
 const MAX_CLAIM = 480
 
@@ -380,7 +381,8 @@ const pickModels = (rawModels, catalog, allowInherited = false) => {
     if (def.group && seenGroups.has(def.group)) continue
     const states = Array.isArray(def.states) ? def.states : []
     const reqSt = String(item.state || '').trim()
-    const st = states.find(s => s.key === reqSt) || states[0]
+    // 没给 state → 取条目首个 state；给了但不合法 → 丢弃该条（绝不静默降级成"最安全"的那个）
+    const st = reqSt ? states.find(s => s.key === reqSt) : states[0]
     if (!st) continue
     seen.add(mid)
     if (def.group) seenGroups.add(def.group)
@@ -408,12 +410,28 @@ const pickEvaluation = (raw, frontControllable, isReeval = false, catalog = null
     status = 'valid'
   }
   const MISSING = ['action', 'structure', 'verifiable']
-  const missing = Array.isArray(o.missing) ? o.missing.filter(x => MISSING.includes(x)) : []
+  let missing = Array.isArray(o.missing) ? o.missing.filter(x => MISSING.includes(x)) : []
   const rawChecks = (o.checks && typeof o.checks === 'object') ? o.checks : {}
   const checks = {
     action: String(rawChecks.action || '').trim().slice(0, 140),
     structure: String(rawChecks.structure || '').trim().slice(0, 140),
     verifiable: String(rawChecks.verifiable || '').trim().slice(0, 140),
+  }
+  /* 结论与缺失项互锁（冲突取更严的一侧）：
+     · 说通过却报缺项 → 按缺项判，避免半张单入账
+     · out_of_scope 只留三项全缺；缺 1–2 项一律回到 incomplete
+     · 重新洞察已显式跳过门禁，不参与互锁 */
+  if (isReeval) {
+    missing = []
+  } else {
+    if (status === 'valid' && missing.length > 0) status = 'incomplete'
+    if (status === 'out_of_scope' && missing.length > 0 && missing.length < 3) status = 'incomplete'
+    if (status === 'incomplete' && missing.length === 0) {
+      // 缺项没报，但三项诊断里有否定结论时按否定补齐
+      const neg = /(没写|没有|未写|缺失|不可证伪|无预期)/
+      const inferred = ['action', 'structure', 'verifiable'].filter(k => neg.test(checks[k] || ''))
+      if (inferred.length) missing = inferred
+    }
   }
   const ev = {
     evalStatus: status,
@@ -433,14 +451,19 @@ const pickEvaluation = (raw, frontControllable, isReeval = false, catalog = null
     else domain = '薄尾'
   }
   if (!domain) return null
-  const hasHighRiskModel = models.some(m =>
-    (m.id === 'one-two-way-door' && m.state === 'one-way')
-    || (m.id === 'fragility' && m.state === 'fragile')
-    || (m.id === 'fat-tail' && m.state === 'left-tail')
-  )
   const hasAntifragileModel = models.some(m => m.id === 'fragility' && m.state === 'antifragile')
-  // 结构公式与脆弱拦截兜底
-  const fragility = (!ctl || domain === '左肥尾' || domain === '双侧肥尾' || hasHighRiskModel)
+
+  /* 下行风险（downside）：两个必答字段，独立于四象限与标签名额。
+     uncapped     投入没封顶（后果是超支）
+     irreversible 损失较大且不可逆（后果是清零，红边 + 停下确认）
+     缺省：uncapped 回退前端三项是否锁定；irreversible 按 false（宁可少拦）。 */
+  const dsRaw = (o.downside && typeof o.downside === 'object') ? o.downside : {}
+  const uncapped = typeof dsRaw.uncapped === 'boolean' ? dsRaw.uncapped : (frontControllable === false)
+  const irreversible = typeof dsRaw.irreversible === 'boolean' ? dsRaw.irreversible : false
+  const downsideReason = irreversible ? String(dsRaw.reason || '').trim().slice(0, 60) : ''
+  const needsConfirm = irreversible
+  // 展示用派生字段（导出微标 / 巨人经验命中读取）
+  const fragility = irreversible
     ? '脆弱'
     : (domain === '右肥尾' || hasAntifragileModel) ? '反脆弱' : '强韧'
   return {
@@ -451,6 +474,8 @@ const pickEvaluation = (raw, frontControllable, isReeval = false, catalog = null
     resultPredictable: o.resultPredictable === true,
     domain,
     domainReason: String(o.domainReason || '').trim().slice(0, 160),
+    downside: { uncapped, irreversible, reason: downsideReason },
+    needsConfirm,
     fragility,
     models,
     advice: String(o.advice || '').trim().slice(0, 900),
@@ -910,6 +935,33 @@ export function apply(ctx) {
         } catch {}
       }
       return send(res, 200, { ok: true, exists: true, bills, dir: ROOT_DIR })
+    } catch (e) {
+      return send(res, 500, { ok: false, error: String((e && e.message) || e) })
+    }
+  })
+
+  /* -------- 识别统计落盘（按天累计的门禁结论，独立于账单文件） -------- */
+  reg('/cognitive-bill-api/stats', async (req, res) => {
+    try {
+      if (req.method === 'GET') {
+        try {
+          const raw = await readFile(STATS_FILE, 'utf8')
+          const o = JSON.parse(raw)
+          return send(res, 200, { ok: true, gate: (o && o.gate) || {} })
+        } catch {
+          return send(res, 200, { ok: true, gate: {} })
+        }
+      }
+      if (req.method === 'POST') {
+        const body = await readBody(req)
+        const gate = (body && typeof body.gate === 'object' && body.gate) || {}
+        await mkdir(ROOT_DIR, { recursive: true })
+        const tmp = `${STATS_FILE}.${Date.now().toString(36)}.tmp`
+        await writeFile(tmp, JSON.stringify({ gate }), 'utf8')
+        await rename(tmp, STATS_FILE)
+        return send(res, 200, { ok: true })
+      }
+      return send(res, 405, { ok: false, error: 'method' })
     } catch (e) {
       return send(res, 500, { ok: false, error: String((e && e.message) || e) })
     }
