@@ -1,6 +1,6 @@
 {
   "name": "dsh-cognitive-bill",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "把一次为认知预判买单记成一张账单 — 事前认知评估、到期封账、结账复盘。",
   "author": "徐宿 · Xusu",
   "homepage": "https://xusulabs.com/cognitive-bill",

@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "groups": [
     {
       "key": "env",
@@ -1705,6 +1705,321 @@
           "en": {
             "label": "High Risk",
             "caption": "Uncapped input & unpredictable outcome: exposed to irreversible downside."
+          }
+        }
+      ]
+    }
+  ],
+  "insightModels": [
+    {
+      "id": "executability-v2",
+      "engineType": "insight",
+      "active": true,
+      "version": "2.0",
+      "tone": "green",
+      "stages": [
+        "pre",
+        "post"
+      ],
+      "zh": {
+        "name": "可执行性传导模型",
+        "tag": "0.0–10.0 情境非对称加权 · 当前启用",
+        "source": "卢比孔行动阶段模型 (1987) · 期望-价值-成本理论 (2015) · 实施意图 (2006) · 萨顿《苦涩的教训》(2019)",
+        "one": "测量行动承诺的可启动性与规格完备度：代码锁死度量衡底盘，大模型算力专职做语义传感探头。",
+        "lead": "本模型不预测未来成败、不算命。事情能否做成由外部现实决定；本模型只基于你当下写出的预判文本与投入数据，按「依据 → 动作 → 代价 → 判据 → 边界」五节点传导回路测量可启动性与规格完备度（0.0–10.0）。人不是无摩擦的机器，点燃意愿与消除拖延的「启动三核（依据+动作+代价）」占据 6.5–7.5 分主权重，随决策四象限自动切换权重；结账时结合双轴耗费游标尺与回路回放完成客观核销。",
+        "formula": "E(x, q) = round₁( G · Σ wₖ⁽ᵍ⁾ · uₖ ) ,   G = A₁ · V₁ ∈ {0, 1}",
+        "dimensions": [
+          {
+            "key": "logic",
+            "name": "1 · 依据 Logic",
+            "role": "启动核 · 点燃意愿",
+            "roleTone": "green",
+            "struct": "并联 0.6 L₁ + 0.4 L₂（互不从属，独立触发）",
+            "slot1Title": "因果作用机制 (60%)",
+            "slot1Desc": "写出为什么做动作 A 能带来预期变化的作用链条。例：「两句同现 → 降低第一句单点压力」",
+            "slot2Title": "事实 / 经验基准 (40%)",
+            "slot2Desc": "给出历史数据基线或外部现成解法支撑。例：「目前千粉稳定几千播」「已有年初现成教程」",
+            "source": "AI + 子串校验",
+            "sourceTone": "ink"
+          },
+          {
+            "key": "action",
+            "name": "2 · 动作 Action",
+            "role": "启动核 · 第一抓手",
+            "roleTone": "green",
+            "struct": "阶梯 0.6 A₁ + 0.4 A₂（强制 A₂ ≤ A₁ · 门禁项）",
+            "slot1Title": "具体动词在己 (60% · 门禁)",
+            "slot1Desc": "主语是自己、含现实可执行的具体操作动词；未命中则整单门禁 G=0 留在草稿区",
+            "slot2Title": "作用样本封闭 (40%)",
+            "slot2Desc": "圈定明确的测试批次、数量或作用对象范围。例：「只测 3–5 篇视频」「只给这 1 个客户」",
+            "source": "AI + 子串校验",
+            "sourceTone": "ink"
+          },
+          {
+            "key": "cost",
+            "name": "3 · 代价 Cost",
+            "role": "启动核 · 消除拖延",
+            "roleTone": "green",
+            "struct": "并联 0.6 C₁ + 0.4 C₂（零抽卡 100% 确定性）",
+            "slot1Title": "时间期限锁定 (60% · +1.5)",
+            "slot1Desc": "显式设定预估天数（非系统 3 天默认兜底），消除无限期拖延",
+            "slot2Title": "现金与隐性资源封顶 (40% · +1.0)",
+            "slot2Desc": "金钱与其他投入均已锁定上限或确认无消耗，消除模糊成本引发的本能回避动机",
+            "source": "100% 纯代码",
+            "sourceTone": "green"
+          },
+          {
+            "key": "verify",
+            "name": "4 · 判据 Verify",
+            "role": "校准器 · 反馈刻度",
+            "roleTone": "mid",
+            "struct": "阶梯 0.6 V₁ + 0.4 V₂（强制 V₂ ≤ V₁ · 门禁项）",
+            "slot1Title": "外部可观测信号 (60% · 门禁)",
+            "slot1Desc": "预期指向外部可查事实（成交、耗时、断连率），排除纯主观感受；未命中则门禁 G=0",
+            "slot2Title": "量化过线阈值 (40%)",
+            "slot2Desc": "写明判定成败的明确数值、比例或严格二元过线标准。例：「≥2 篇破万」「工作零断连」",
+            "source": "AI + 子串校验",
+            "sourceTone": "ink"
+          },
+          {
+            "key": "boundary",
+            "name": "5 · 边界 Boundary",
+            "role": "护栏器 · 刹车排他",
+            "roleTone": "mid",
+            "struct": "并联 0.6 B₁ + 0.4 B₂（互不从属，独立触发）",
+            "slot1Title": "If-Then 止损退出线 (60%)",
+            "slot1Desc": "写明什么信号出现就立刻停手或退回原状，锁定最坏下行代价",
+            "slot2Title": "外部依赖 / 干扰排他 (40%)",
+            "slot2Desc": "识别不受控的外部依赖或主动控制干扰变量。例：「排除选题与发布时段影响」",
+            "source": "AI + 子串校验",
+            "sourceTone": "ink"
+          }
+        ],
+        "quadrantWeights": [
+          {
+            "quad": "Q1 常规执行（可控 · 可预测）",
+            "w": [
+              "2.0",
+              "3.0",
+              "2.5",
+              "1.5",
+              "1.0"
+            ],
+            "core": "7.5 / 10",
+            "note": "路径已熟，重在立刻动手 (3.0) 与锁住工时成本 (2.5)"
+          },
+          {
+            "quad": "Q2 小额探路（可控 · 不可预测）",
+            "w": [
+              "2.0",
+              "2.5",
+              "2.5",
+              "1.5",
+              "1.5"
+            ],
+            "core": "7.0 / 10",
+            "note": "低成本试错，小步动作 (2.5) 与成本封顶 (2.5) 并重"
+          },
+          {
+            "quad": "Q3 杠杆押注（不可控 · 可预测）",
+            "w": [
+              "2.5",
+              "2.0",
+              "2.5",
+              "1.5",
+              "1.5"
+            ],
+            "core": "7.0 / 10",
+            "note": "资源敞口偏大，立论依据与基线 (2.5) 必须扎实过硬"
+          },
+          {
+            "quad": "Q4 高危涉险（不可控 · 不可预测）",
+            "w": [
+              "2.0",
+              "2.0",
+              "2.5",
+              "1.5",
+              "2.0"
+            ],
+            "core": "6.5 / 10",
+            "note": "双向高度未知，自动抬升止损护栏权重 (2.0)"
+          }
+        ],
+        "triggers": [
+          "度量归确定性代码，语义归可扩展算力（避开《苦涩的教训》）：代码绝不写死脆弱的手工正则词表，而由大模型充当 8 个布尔槽位的语义探头；加权求和、阶梯锁与代价 2.5 分全部由代码纯函数执行",
+          "原文子串硬锚定防幻觉：大模型每报一个命中（hit=true）必须交出用户原话短摘抄 quote，后端代码核验字面重合度，拿不出原文实据的脑补加分一律清零",
+          "跨模型有界稳定：近半量程（代价 2.5 分 + 门禁保底 2.1 分）跨模型零方差；单槽分歧影响严格有界（0.4–1.5 分），换用更强模型或接入跨账单记忆时无上限提升探头分辨率"
+        ],
+        "exclusions": [
+          "绝不预测未来成败：8.5 分代表「开工前图纸清晰、启动动力充足」，不代表 85% 成功率；高清晰度行动在现实中被快速证伪，本身就是极高质量的认知收获",
+          "不混入四象限与巨人经验贴标流程：洞察模型作为独立计算插件运行在存根主视觉区，与底行归档微标物理隔离",
+          "小额探路不强求 10.0 满分：全新领域的首次试水天生没有历史基线（L₂=0），在 Q2 试错象限拿到 7.0+（启动三核跑通）即为黄金启动态，切忌为凑分编造套话"
+        ],
+        "posCase": {
+          "title": "高可执行探路单（8.5）：千粉账号改视频开头双句同现，7 天测 3–5 篇观察万播率",
+          "desc": "启动三核 7.0 分全满（因果机理+千粉基线 2.0、具体动作+3–5篇样本 2.5、7天零现金封顶 2.5）+ 信号 0.9 + 排他 0.6 = 8.5；回路仅点出「缺破万篇数阈值」与「缺无效退回线」两处半锁。"
+        },
+        "negCase": {
+          "title": "多处断路念头单（2.1）：在小区群发引流广告，看看有多少人买刚种的土豆（三项投入全不确定）",
+          "desc": "仅有动作主项 (+1.2) 与可数信号 (+0.9)，依据、代价、边界三处物理断路 (0.0)，一眼显影尚未跨过启动门槛的结构缺口。"
+        },
+        "aiRule": "检验工具箱（纯测量学标准，不涉未来算命）：① 跨模型与重测组内相关系数 ICC(2,1) ≥ 0.85；② 阶梯维度（动作/判据）自然逻辑自洽率 CR ≥ 0.95；③ 原文子串锚定有效率 Grounding Precision = 100%（代码硬拦截）；④ 真实账本分布分辨率香农熵 H(E) ≥ 1.80 bits。"
+      },
+      "en": {
+        "name": "Executability Circuit Model",
+        "tag": "0.0–10.0 Context-Weighted · Active",
+        "source": "Rubicon Action Phases (1987) · Expectancy-Value-Cost (2015) · Implementation Intentions (2006) · The Bitter Lesson (2019)",
+        "one": "Measures action initiation readiness and specification completeness: deterministic code locks metrology, LLMs act strictly as semantic sensors.",
+        "lead": "This model never predicts future success or fortune-tells. Real-world outcomes depend on reality; this engine strictly measures the structural readiness (0.0–10.0) of your written prediction and stake across a 5-node circuit (Logic → Action → Cost → Verify → Boundary). Because humans are not frictionless machines, the Initiation Core (Logic + Action + Cost) carries 6.5–7.5 pts of primary weight, adapting automatically across the Decision Quadrant.",
+        "formula": "E(x, q) = round₁( G · Σ wₖ⁽ᵍ⁾ · uₖ ) ,   G = A₁ · V₁ ∈ {0, 1}",
+        "dimensions": [
+          {
+            "key": "logic",
+            "name": "1 · Logic",
+            "role": "Initiation Core · Drive",
+            "roleTone": "green",
+            "struct": "Parallel 0.6 L₁ + 0.4 L₂ (independent)",
+            "slot1Title": "Causal Mechanism (60%)",
+            "slot1Desc": "Explains WHY action A produces the expected change rather than blind guessing.",
+            "slot2Title": "Fact / Baseline (40%)",
+            "slot2Desc": "Cites historical baseline data or a proven external reference/tutorial.",
+            "source": "AI + Quote Check",
+            "sourceTone": "ink"
+          },
+          {
+            "key": "action",
+            "name": "2 · Action",
+            "role": "Initiation Core · Handle",
+            "roleTone": "green",
+            "struct": "Hierarchical 0.6 A₁ + 0.4 A₂ (A₂ ≤ A₁ · Gate)",
+            "slot1Title": "Concrete Self-Verb (60% · Gate)",
+            "slot1Desc": "First-person executable verb; missing this locks Gate G=0 in Draft.",
+            "slot2Title": "Bounded Sample / Scope (40%)",
+            "slot2Desc": "Locks exact batch size, count, or target scope (e.g., 'test 3–5 videos').",
+            "source": "AI + Quote Check",
+            "sourceTone": "ink"
+          },
+          {
+            "key": "cost",
+            "name": "3 · Cost",
+            "role": "Initiation Core · Anti-Delay",
+            "roleTone": "green",
+            "struct": "Parallel 0.6 C₁ + 0.4 C₂ (100% deterministic)",
+            "slot1Title": "Locked Timeline (60% · +1.5)",
+            "slot1Desc": "Explicitly sets duration in days (not the 3-day uncertain fallback).",
+            "slot2Title": "Capped Cash & Hidden Load (40% · +1.0)",
+            "slot2Desc": "Both cash and hidden inputs are capped or explicitly zero, removing avoidance friction.",
+            "source": "100% Pure Code",
+            "sourceTone": "green"
+          },
+          {
+            "key": "verify",
+            "name": "4 · Verify",
+            "role": "Calibrator · Readout",
+            "roleTone": "mid",
+            "struct": "Hierarchical 0.6 V₁ + 0.4 V₂ (V₂ ≤ V₁ · Gate)",
+            "slot1Title": "Observable Signal (60% · Gate)",
+            "slot1Desc": "Points to externally verifiable facts rather than subjective feelings; required for Gate G=1.",
+            "slot2Title": "Quantified Threshold (40%)",
+            "slot2Desc": "Defines a numeric, ratio, or strict binary pass/fail line.",
+            "source": "AI + Quote Check",
+            "sourceTone": "ink"
+          },
+          {
+            "key": "boundary",
+            "name": "5 · Boundary",
+            "role": "Guardrail · Brake",
+            "roleTone": "mid",
+            "struct": "Parallel 0.6 B₁ + 0.4 B₂ (independent)",
+            "slot1Title": "If-Then Stop Line (60%)",
+            "slot1Desc": "Specifies the exact trigger condition to halt or revert.",
+            "slot2Title": "Dependency / Confounder Control (40%)",
+            "slot2Desc": "Identifies external dependencies or isolates confounding variables.",
+            "source": "AI + Quote Check",
+            "sourceTone": "ink"
+          }
+        ],
+        "quadrantWeights": [
+          {
+            "quad": "Q1 Steady Execution (Capped · Predictable)",
+            "w": [
+              "2.0",
+              "3.0",
+              "2.5",
+              "1.5",
+              "1.0"
+            ],
+            "core": "7.5 / 10",
+            "note": "Known path: prioritizes immediate action (3.0) and time/cost cap (2.5)"
+          },
+          {
+            "quad": "Q2 Bounded Trial (Capped · Unpredictable)",
+            "w": [
+              "2.0",
+              "2.5",
+              "2.5",
+              "1.5",
+              "1.5"
+            ],
+            "core": "7.0 / 10",
+            "note": "Low-cost exploration: balances concrete batch action and capped downside"
+          },
+          {
+            "quad": "Q3 Leveraged Bet (Uncapped · Predictable)",
+            "w": [
+              "2.5",
+              "2.0",
+              "2.5",
+              "1.5",
+              "1.5"
+            ],
+            "core": "7.0 / 10",
+            "note": "Larger exposure: demands stronger causal & baseline backing (2.5)"
+          },
+          {
+            "quad": "Q4 High-Risk Venture (Uncapped · Unpredictable)",
+            "w": [
+              "2.0",
+              "2.0",
+              "2.5",
+              "1.5",
+              "2.0"
+            ],
+            "core": "6.5 / 10",
+            "note": "Dual uncertainty: elevates stop-loss boundary weight (2.0)"
+          }
+        ],
+        "triggers": [
+          "Metrology in Code, Semantics in Compute (solving The Bitter Lesson): code never hardcodes brittle keyword regexes; LLMs act as 8 boolean semantic sensors while all weights, hierarchy locks, and the 2.5-pt Cost score run in deterministic code",
+          "Substring Grounding Lock: every hit=true requires a literal quote from the user's claim; backend code zeroes out any hallucinated hit lacking literal text grounding",
+          "Bounded Cross-Model Stability: nearly half the scale has zero cross-model variance; stronger models (e.g., Gemini 4 + future cross-bill memory) strictly raise semantic precision without destabilizing baseline metrology"
+        ],
+        "exclusions": [
+          "Never a fortune-teller: 8.5 means clear pre-action specification, NOT an 85% win probability; a clean, fast falsification is a high-value cognitive gain",
+          "Isolated from Giants' Wisdom tagging: runs as a dedicated pluggable insight engine in the stub body, never mixed into bottom-row model tags",
+          "No artificial 10.0 perfectionism on new trials: first-time explorations naturally lack historical baselines (L₂=0); 7.0+ in Q2 already signals full initiation readiness"
+        ],
+        "posCase": {
+          "title": "High-Readiness Trial (8.5): Testing simultaneous 2-line video hooks across 3–5 posts in 7 days",
+          "desc": "Full 7.0 Initiation Core + 0.9 signal + 0.6 confounder isolation = 8.5, cleanly spotlighting the only 2 half-locked gaps (exact hit count & revert line)."
+        },
+        "negCase": {
+          "title": "Multi-Break Idea (2.1): Posting a potato ad in a neighbor group with all 3 inputs uncertain",
+          "desc": "Only hits base verb (+1.2) and countable signal (+0.9); Logic, Cost, and Boundary show physical circuit breaks (0.0)."
+        },
+        "aiRule": "Psychometric Validation Suite: (1) Test-retest & cross-model ICC(2,1) ≥ 0.85; (2) Hierarchical reproducibility CR ≥ 0.95 on Action/Verify; (3) Substring Grounding Precision = 100% enforced in code; (4) Score resolution Shannon entropy H(E) ≥ 1.80 bits."
+      },
+      "states": [
+        {
+          "key": "circuit",
+          "tone": "green",
+          "zh": {
+            "label": "五节点传导回路 + 结账双轴游标尺",
+            "caption": "挂账态按「依据→动作→代价→判据→边界」显影加分与断路；结账态上半核对耗时/现金游标尺，下半同轨回放印证状态。"
+          },
+          "en": {
+            "label": "5-Node Action Circuit + Dual Settlement Rulers",
+            "caption": "Open bills map point contributions and breaks across 5 causal nodes; settled bills pair Time/Cash bullet rulers with circuit replay."
           }
         }
       ]

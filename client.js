@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const KEY = 'cognitive-bill-v1'
     const THEME_KEY = 'cognitive-bill-theme'
     const PREFS_KEY = 'cognitive-bill-prefs-v1'
-    const VERSION = '0.4.0'
+    const VERSION = '0.4.1'
     const MAX_CLAIM = 480
     const MAX_ACTUAL = 480
     const MAX_OTHER = 60
@@ -132,7 +132,13 @@ window.__ModuleLoader__.load({
         rvFulfill: '履约率', rvHit: '命中率', rvSpend: '真实投入', rvEvidence: '实证率',
         rvQuadSec: '决策四象限', rvQuadHint: '点任意项看账单', rvAxisPred: '可预测', rvAxisUnpred: '不可预测', rvAxisCap: '可控', rvAxisUncap: '失控',
         rvModelSec: '巨人经验命中频次', rvModelHint: '按累计触发排序', rvModelEmpty: '当前范围内暂无巨人经验命中记录',
-        rvGateSec: '识别', rvGateHint: '纯代码统计',
+        rvGateSec: '识别纪律', rvGateHint: '纯代码统计',
+        rvExecSec: '可执行性体检', rvExecHint: '均分 {s} · 点节点查断路单', rvExecEmpty: '当前范围内暂无可执行性数据',
+        rvExecNodesLbl: '五节点完备率（一眼看清个人高频断路）',
+        rvExecBandsLbl: '事前可执行分 × 实际履约对照',
+        rvExecFullOk: '全导通', rvExecBreaks: '断路 {n}', rvExecWeak: '半锁 {n}',
+        rvBandFulfill: '履约 {p}%', rvBandNone: '暂无结案', rvBandSkip: '逃单 {n}',
+        rvTop4Hint: '默认展示 Top 4',
         rvGatePass: '识别通过率', rvGateIncomplete: '要素残缺', rvGateOut: '非行动预判', rvGateAutoDel: '自动删除',
         rvGateEmpty: '当前范围内暂无识别记录', rvGateTotal: '共识别 {n} 次',
         rvSortDesc: '按开单时间倒序', rvShowAll: '展开全部', rvViewModel: '查看这条理论', rvNoBills: '暂无账单记录',
@@ -149,6 +155,21 @@ window.__ModuleLoader__.load({
         casesSec: '正反校准案例', posCaseTag: '适用正例', negCaseTag: '误判反例',
         matchedBills: '你的历史命中账单', emptyMatched: '暂无命中账单',
         aiRuleToggle: '查看 AI 调用口径（Skill 单一真相）', expand: '展开', collapse: '收起',
+        // 可执行性传导模型与洞察模型专页
+        insightModelSec: '洞察模型', insightEngineTag: '可插拔计算引擎 · 不参与底行贴标',
+        execLbl: '可执行性', preExecLbl: '事前可执行',
+        topoBreaks: '{n} 处断路', topoHalfs: '全链导通 · {n} 处半锁', topoFull: '全链满闭环',
+        nodeLogic: '依据', nodeAction: '动作', nodeCost: '代价', nodeVerify: '判据', nodeBoundary: '边界',
+        tagBreak: '断路', tagHalf: '半锁',
+        rulerTime: '耗时', rulerCash: '现金',
+        imFormulaSec: '确定性代数内核方程',
+        imDimSec: '传导维度、双槽结构与测量信源',
+        imColDim: '传导维度 & 角色', imColStruct: '内部合成结构', imColS1: '槽位 1（主项）', imColS2: '槽位 2（次项）', imColSrc: '测量信源',
+        imQuadSec: '四象限自适应权重矩阵 W(q)',
+        imColQuad: '事务类型（决策四象限）', imColCore: '启动三核', imColNote: '权重侧重逻辑',
+        imArchTrigger: '双层架构机制（代码定度量衡 · 算力做语义探头）',
+        imBoundaryExcl: '模型边界（不预测未来 · 物理隔离）',
+        imValidToggle: '查看测量学检验工具箱（ICC / 阶梯自洽 / 子串锚定 / 香农熵）',
       },
       en: {
         app: 'Cognitive Bill', bills: 'Bills', review: 'Review', models: 'Giants\' Wisdom', settings: 'Settings', menu: 'Menu',
@@ -222,7 +243,13 @@ window.__ModuleLoader__.load({
         rvFulfill: 'Settled', rvHit: 'Accuracy', rvSpend: 'Spend', rvEvidence: 'Evidence',
         rvQuadSec: 'Decision Quadrant', rvQuadHint: 'Tap to inspect', rvAxisPred: 'Predictable', rvAxisUnpred: 'Uncertain', rvAxisCap: 'Capped', rvAxisUncap: 'Uncapped',
         rvModelSec: 'Giants\' Wisdom Hits', rvModelHint: 'By total hits', rvModelEmpty: 'No model hits in this range yet',
-        rvGateSec: 'Recognition', rvGateHint: 'Pure code stats',
+        rvGateSec: 'Gate Discipline', rvGateHint: 'Pure code stats',
+        rvExecSec: 'Executability Checkup', rvExecHint: 'Avg {s} · tap node to inspect breaks', rvExecEmpty: 'No executability data in this range yet',
+        rvExecNodesLbl: '5-Node Completeness (spot recurring breaks)',
+        rvExecBandsLbl: 'Pre-Action Score × Actual Settlement',
+        rvExecFullOk: 'Clear', rvExecBreaks: '{n} break', rvExecWeak: '{n} half',
+        rvBandFulfill: '{p}% settled', rvBandNone: 'No closed', rvBandSkip: '{n} skipped',
+        rvTop4Hint: 'Top 4 by default',
         rvGatePass: 'Pass rate', rvGateIncomplete: 'Incomplete', rvGateOut: 'Not a prediction', rvGateAutoDel: 'Auto-deleted',
         rvGateEmpty: 'No recognition records in this range', rvGateTotal: '{n} checks',
         rvSortDesc: 'Newest first', rvShowAll: 'Show all', rvViewModel: 'View theory', rvNoBills: 'No bills yet',
@@ -239,6 +266,21 @@ window.__ModuleLoader__.load({
         casesSec: 'Calibration Examples', posCaseTag: 'Valid Hit', negCaseTag: 'False Positive',
         matchedBills: 'Your Matched Bills', emptyMatched: 'No matched bills yet',
         aiRuleToggle: 'AI Rule Reference (Skill Source of Truth)', expand: 'Show', collapse: 'Hide',
+        // Executability circuit & Insight Models tab
+        insightModelSec: 'Insight Models', insightEngineTag: 'Pluggable Engine · Isolated from Tagging',
+        execLbl: 'Executability', preExecLbl: 'Pre-Score',
+        topoBreaks: '{n} breaks', topoHalfs: 'Conducting · {n} half-locked', topoFull: 'Full circuit closed',
+        nodeLogic: 'Logic', nodeAction: 'Action', nodeCost: 'Cost', nodeVerify: 'Verify', nodeBoundary: 'Boundary',
+        tagBreak: 'Break', tagHalf: 'Half',
+        rulerTime: 'Time', rulerCash: 'Cash',
+        imFormulaSec: 'Deterministic Algebraic Equation',
+        imDimSec: '5-Dimension Dual-Slot Architecture & Signal Sources',
+        imColDim: 'Dimension & Role', imColStruct: 'Synthesis u_k', imColS1: 'Slot 1 (Primary)', imColS2: 'Slot 2 (Secondary)', imColSrc: 'Signal Source',
+        imQuadSec: 'Quadrant-Adaptive Weight Matrix W(q)',
+        imColQuad: 'Task Quadrant', imColCore: 'Initiation Core', imColNote: 'Weight Rationale',
+        imArchTrigger: 'Dual-Layer Architecture (Metrology in Code · Semantics in Compute)',
+        imBoundaryExcl: 'Hard Boundaries (Non-Predictive · Isolated)',
+        imValidToggle: 'Psychometric Validation Suite (ICC / Hierarchy / Grounding / Entropy)',
       },
     }
     const tr = (lang, k) => (I18N[lang] && I18N[lang][k]) || I18N.zh[k] || k
@@ -564,6 +606,41 @@ window.__ModuleLoader__.load({
 .cb-spend-item svg{display:block;flex:none;}
 .cb-spend-sep{width:1px;height:10px;background:var(--lineStub);flex:none;}
 .cb-ai-note{font-size:11px;line-height:1.5;color:var(--dim);margin-top:9px;letter-spacing:.01em;}
+/* 可执行性传导拓扑（印刷级 15px 细环 + 一行极简顶栏 + 3px 柔和游标尺 + 分步落定动效） */
+.cb-exec-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:4px;}
+.cb-exec-score-inline{font-size:11px;color:var(--dim);letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none;}
+.cb-exec-score-val{font-weight:600;letter-spacing:.01em;}
+.cb-exec-click{cursor:pointer;transition:opacity .14s ease;}
+.cb-exec-click:hover{opacity:.74;}
+.cb-circuit-wrap{padding:10px 0 8px;}
+.cb-circuit-svg{width:100%;height:auto;display:block;overflow:visible;}
+.cb-defects{border-top:1px solid var(--lineStub);padding-top:10px;margin-top:4px;display:flex;flex-direction:column;gap:6px;}
+.cb-defect-row{display:grid;grid-template-columns:36px 1fr;align-items:baseline;gap:8px;font-size:12px;line-height:1.52;animation:cb-fade-up .26s ease both;}
+.cb-defect-tag{font-size:11px;font-weight:500;white-space:nowrap;}
+.cb-defect-txt{color:var(--ink);word-break:break-word;}
+.cb-defect-txt.brk{color:var(--mid);}
+.cb-settle-split{display:grid;grid-template-columns:66px 1fr;gap:14px;align-items:center;padding:4px 0 13px;border-bottom:1px dashed var(--lineStub);}
+.cb-settle-pre{border-right:1px solid var(--lineStub);padding-right:14px;display:flex;align-items:center;justify-content:center;min-height:46px;}
+.cb-settle-pre-v{font-size:22px;font-weight:700;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.02em;transform:translateY(.5px);}
+.cb-rulers{display:flex;flex-direction:column;gap:9px;min-width:0;}
+.cb-ruler-item{display:flex;flex-direction:column;gap:4px;}
+.cb-ruler-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:11px;line-height:1.3;font-variant-numeric:tabular-nums;}
+.cb-ruler-k{color:var(--dim);flex:none;}
+.cb-ruler-v{font-weight:400;color:var(--ink);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cb-ruler-v.hi{font-weight:500;}
+.cb-ruler-track-wrap{position:relative;height:7px;display:flex;align-items:center;}
+.cb-ruler-track{width:100%;height:3px;border-radius:2px;background:rgba(128,125,118,.18);overflow:hidden;}
+.cb-ruler-fill{height:100%;border-radius:2px;transform-origin:left center;animation:cb-ruler-grow .45s cubic-bezier(.22,1,.36,1) both;}
+.cb-ruler-cap{position:absolute;right:0;top:0;bottom:0;width:1.2px;background:var(--dash);border-radius:1px;}
+.cb-ruler-shimmer{height:100%;width:42%;border-radius:2px;background:var(--lineStrong);animation:cb-shimmer 1.3s ease-in-out infinite;}
+@keyframes cb-fade-up{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+@keyframes cb-node-in{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
+@keyframes cb-pulse-node{0%,100%{opacity:.34}50%{opacity:.88}}
+@keyframes cb-ruler-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes cb-shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+.cb-cnode{transform-box:fill-box;transform-origin:center;animation:cb-node-in .28s cubic-bezier(.22,1,.36,1) both;}
+.cb-cnode.scanning{animation:cb-pulse-node 1.4s ease-in-out infinite;}
+@media (prefers-reduced-motion: reduce){.cb-defect-row,.cb-ruler-fill,.cb-ruler-shimmer,.cb-cnode,.cb-cnode.scanning{animation:none!important;}}
 .cb-caret{display:inline-block;width:2px;height:13px;margin-left:2px;background:var(--ink);vertical-align:-2px;animation:cb-blink 1s steps(1) infinite;}
 @keyframes cb-blink{0%,50%{opacity:1}51%,100%{opacity:0}}
 .cb-stream-meta{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:var(--dim);letter-spacing:.01em;}
@@ -814,6 +891,30 @@ window.__ModuleLoader__.load({
 .cb-rv-mfill{display:block;height:100%;border-radius:9999px;opacity:.48;transition:width .24s cubic-bezier(.22,1,.36,1);}
 .cb-rv-mr{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;font-size:12px;color:var(--mid);min-width:34px;white-space:nowrap;}
 .cb-rv-unass{padding:8px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--dim);display:flex;align-items:center;justify-content:space-between;background:var(--paper);}
+/* 复盘页 v3：P2 可执行性体检（五节点完备率柱图 + 三档履约对照）与 P4 底部单行识别纪律条 */
+.cb-rv-ex-pad{padding:14px 18px 14px;}
+.cb-rv-ex-sub{font-size:11px;color:var(--dim);margin-bottom:12px;}
+.cb-rv-pillars{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;align-items:end;}
+.cb-rv-pil{border:none;background:transparent;padding:6px 2px 4px;border-radius:10px;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:5px;transition:background-color .14s ease,opacity .14s ease;}
+.cb-rv-pil:hover{background:var(--paper);}
+.cb-rv-pil.on{background:var(--stub);}
+.cb-rv-pil-pct{font-size:10.5px;font-weight:500;font-variant-numeric:tabular-nums;}
+.cb-rv-pil-trk{width:12px;height:46px;border-radius:4px;background:var(--fill2);display:flex;align-items:flex-end;overflow:hidden;}
+.cb-rv-pil-fill{width:100%;border-radius:4px;transition:height .28s cubic-bezier(.22,1,.36,1);}
+.cb-rv-pil-nm{font-size:11.5px;font-weight:500;color:var(--ink);line-height:1.2;}
+.cb-rv-pil-st{font-size:10px;line-height:1.2;white-space:nowrap;}
+.cb-rv-ex-div{border-top:1px dashed var(--dash);margin:0 18px;}
+.cb-rv-bands{display:grid;grid-template-columns:repeat(3,1fr);padding:12px 10px 14px;}
+.cb-rv-band{padding:2px 10px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:3px;}
+.cb-rv-band:last-child{border-right:none;}
+.cb-rv-band-r{font-size:10.5px;color:var(--mid);font-variant-numeric:tabular-nums;}
+.cb-rv-band-f{font-size:13px;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums;}
+.cb-rv-band-m{font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums;}
+.cb-rv-gate-bar{width:100%;border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:11px 16px;font-family:inherit;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;transition:background-color .14s ease;}
+.cb-rv-gate-bar:hover{background:var(--card);}
+.cb-rv-gate-l{display:flex;align-items:baseline;gap:10px;min-width:0;flex:1;overflow:hidden;}
+.cb-rv-gate-t{font-size:12px;font-weight:500;color:var(--mid);flex:none;}
+.cb-rv-gate-s{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;}
 @media (max-width:460px){
   .cb-rv-kv{font-size:16.5px;}
   .cb-rv-quad-body{grid-template-columns:156px 1fr;padding:10px 10px 10px 6px;gap:4px;}
@@ -891,6 +992,31 @@ window.__ModuleLoader__.load({
 .cb-mdl-brow:hover{background:var(--fill2);}
 .cb-mdl-brow-l{display:flex;align-items:center;gap:8px;min-width:0;}
 .cb-mdl-btxt{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* 洞察模型（可插拔引擎）架构与四象限权重矩阵表 */
+.cb-im-formula{font-size:12.5px;padding:10px 13px;border-radius:10px;background:var(--paper);border:1px solid var(--line);color:var(--ink);overflow-x:auto;white-space:nowrap;}
+.cb-im-dims{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--paper);overflow:hidden;}
+.cb-im-drow{padding:13px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:9px;}
+.cb-im-drow:last-child{border-bottom:none;}
+.cb-im-dtop{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.cb-im-dname{font-size:13.5px;font-weight:700;color:var(--ink);display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.cb-im-drole{font-size:11px;font-weight:500;}
+.cb-im-dsrc{font-size:11px;font-weight:500;padding:2px 8px;border-radius:6px;background:var(--fill);color:var(--ink);white-space:nowrap;}
+.cb-im-dsrc.code{background:var(--greenBg);color:var(--green);}
+.cb-im-dstruct{font-size:11.5px;color:var(--mid);}
+.cb-im-slots{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.cb-im-slot{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:9px 11px;}
+.cb-im-st{font-size:12px;font-weight:600;color:var(--ink);margin-bottom:3px;}
+.cb-im-sd{font-size:11.5px;color:var(--mid);line-height:1.52;text-wrap:pretty;}
+.cb-im-qwrap{border:1px solid var(--line);border-radius:12px;background:var(--stub);overflow-x:auto;}
+.cb-im-qtbl{width:100%;border-collapse:collapse;font-size:11.5px;font-variant-numeric:tabular-nums;}
+.cb-im-qtbl th{text-align:left;font-weight:500;font-size:11px;color:var(--dim);padding:10px 10px 8px;border-bottom:1px solid var(--lineStub);white-space:nowrap;}
+.cb-im-qtbl td{padding:9px 10px;border-bottom:1px solid var(--lineStub);color:var(--ink);vertical-align:top;}
+.cb-im-qtbl tr:last-child td{border-bottom:none;}
+.cb-im-qtbl td.num{font-weight:600;white-space:nowrap;}
+.cb-im-qtbl td.num.sub{font-weight:400;color:var(--mid);}
+.cb-im-qtbl td.core{font-weight:700;color:var(--green);white-space:nowrap;}
+.cb-im-qtbl td.note{color:var(--mid);min-width:150px;line-height:1.45;}
+@media (max-width:480px){.cb-im-slots{grid-template-columns:1fr;}}
 
 /* 视觉舒适度与物理微动效（Press / Directional / Stagger / Scrim / Text Balance / Hover Reveal） */
 @keyframes cb-rise-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
@@ -1294,28 +1420,61 @@ window.__ModuleLoader__.load({
     /* =========================================================================
        5. 热敏小票组件（定版：顶部横幅 + 双微图 + 图形化投入 + 单行底栏）
        ========================================================================= */
-    const calcCompactSpend = (bill, lang = 'zh') => {
+    /* -------- 可执行性传导模型（前端同构兜底、结账双轴游标尺与五节点 SVG 回路） -------- */
+    const EXEC_QUAD_WEIGHTS = {
+      cc: [2.0, 3.0, 2.5, 1.5, 1.0],
+      cu: [2.0, 2.5, 2.5, 1.5, 1.5],
+      uc: [2.5, 2.0, 2.5, 1.5, 1.5],
+      uu: [2.0, 2.0, 2.5, 1.5, 2.0],
+    }
+    const EXEC_NODE_KEYS = ['logic', 'action', 'cost', 'verify', 'boundary']
+    const EXEC_NODE_TR = {
+      logic: 'nodeLogic', action: 'nodeAction', cost: 'nodeCost', verify: 'nodeVerify', boundary: 'nodeBoundary',
+    }
+
+    /** 读取或确定性派生事前可执行分（老结账单未重跑洞察时，按已知门禁+代码投入无偏估算） */
+    const resolvePreExecScore = bill => {
+      const ev = (bill && bill.evaluation) || {}
+      if (ev.exec && typeof ev.exec.score === 'number' && Number.isFinite(ev.exec.score)) {
+        return ev.exec.score
+      }
+      if (ev.evalStatus !== 'valid') return null
+      const s = (bill && bill.stake) || {}
+      const moneyM = s.moneyMode || (Number(s.cashPct) > 0 ? 'locked' : (s.cashPct === 0 ? 'none' : 'uncertain'))
+      const timeM = s.timeMode || (Number(s.days) > 0 ? 'locked' : 'uncertain')
+      const otherM = s.otherMode || (String(s.other || '').trim() ? 'locked' : 'uncertain')
+      const c1 = timeM === 'locked' ? 1 : 0
+      const c2 = (moneyM !== 'uncertain' && otherM !== 'uncertain') ? 1 : 0
+      const claim = String((bill && bill.claim) || '')
+      const l1 = /(因为|原因|推测|由于|一方面|从认知|所以|为了|降低|提高)/.test(claim) ? 1 : 0
+      const l2 = /(教程|资料|目前|稳定|已有|市面|经验|年初|数据)/.test(claim) ? 1 : 0
+      const a2 = /(\d+\s*[-~～至到]\s*\d+|\d+\s*(篇|条|节|个|位|次|单|份)|这一个|这一批|搭建好通道)/.test(claim) ? 1 : 0
+      const v2 = /(≥|<=|不少于|至少|\d+%)/.test(claim) ? 1 : 0
+      const b1 = /(止损|就停|放弃|退回|撤回)/.test(claim) ? 1 : 0
+      const b2 = /(不受.*影响|排除|依赖|群规)/.test(claim) ? 1 : 0
+      const ic = ev.inputControllable !== false
+      const rp = ev.resultPredictable === true
+      const qk = ic ? (rp ? 'cc' : 'cu') : (rp ? 'uc' : 'uu')
+      const w = EXEC_QUAD_WEIGHTS[qk] || EXEC_QUAD_WEIGHTS.cu
+      const u = [0.6 * l1 + 0.4 * l2, 0.6 + 0.4 * a2, 0.6 * c1 + 0.4 * c2, 0.6 + 0.4 * v2, 0.6 * b1 + 0.4 * b2]
+      const tot = w.reduce((acc, wi, idx) => acc + Math.round(wi * u[idx] * 10) / 10, 0)
+      return Math.round(tot * 10) / 10
+    }
+
+    /** 结账态双轴比例游标尺（移植自方案 B：耗时实耗 vs 预估 + 现金实耗 vs 额度） */
+    const calcSettleRulers = (bill, lang = 'zh') => {
       const en = lang === 'en'
-      const s = bill.stake || {}
-      const rc = bill.reconcile || {}
+      const s = (bill && bill.stake) || {}
+      const rc = (bill && bill.reconcile) || {}
       const rm = (rc.metrics && typeof rc.metrics === 'object') ? rc.metrics : {}
       const parseNum = v => {
         const m = String(v || '').replace(/,/g, '').match(/-?\d+(?:\.\d+)?/)
         return m ? Number(m[0]) : 0
       }
-      const fmtCompactAmt = n => {
-        const a = Math.abs(Number(n) || 0)
-        if (a >= 1e9) return (a / 1e9).toFixed(1).replace(/\.0$/, '') + 'B'
-        if (a >= 1e6) return (a / 1e6).toFixed(1).replace(/\.0$/, '') + 'M'
-        if (a >= 1e4) return (a / 1e3).toFixed(1).replace(/\.0$/, '') + 'K'
-        return String(Math.round(a))
-      }
 
-      // 1. 时间消耗（动态沙漏比例：优先识别实际发生里的明文耗时，未提及再回退结账时间戳差）
-      let timeRatio = 0
-      let timeLabel = '—'
-      const cAt = Number(bill.createdAt) || 0
-      const sAt = Number(bill.settle && bill.settle.at) || 0
+      // 1. 耗时游标尺
+      const cAt = Number(bill && bill.createdAt) || 0
+      const sAt = Number(bill && bill.settle && bill.settle.at) || 0
       const estDays = (s.timeMode === 'locked' || (!s.timeMode && Number(s.days) > 0)) ? (Number(s.days) || 0) : 0
       const parseExplicitDurationMs = txt => {
         const m = String(txt || '').match(/(?:实际|总共|一共|共|仅|只)?(?:花了?|用了?|耗时|耗掉|用时|历时|磨掉|折腾了?)\s*(?:了)?\s*(半|\d+(?:\.\d+)?)\s*(?:个)?\s*(小时|钟头|天|日|分钟|分|周|(?:hrs?|hours?|h|days?|d|mins?|m)\b)/i)
@@ -1329,101 +1488,393 @@ window.__ModuleLoader__.load({
         if (u === '分钟' || u === '分' || u.startsWith('m')) return v * 60000
         return 0
       }
-      const explicitMs = parseExplicitDurationMs(bill.settle && bill.settle.text)
-      const ms = explicitMs > 0 ? explicitMs : (cAt > 0 && sAt >= cAt ? (sAt - cAt) : -1)
-      if (ms >= 0) {
-        if (estDays > 0) {
-          const rawPct = Math.max(1, Math.round((ms / (estDays * 86400000)) * 100))
-          timeRatio = Math.min(1, rawPct / 100)
-          timeLabel = rawPct > 200 ? '-200%+' : `-${rawPct}%`
-        } else {
-          timeRatio = 0.5
-          timeLabel = ms < 86400000
-            ? `-${Math.max(1, Math.round(ms / 3600000))}h`
-            : `-${Math.max(1, Math.round(ms / 86400000))}${en ? 'd' : '天'}`
+      const fmtDur = (msVal, preferHours) => {
+        const hrs = msVal / 3600000
+        if (preferHours || hrs < 24) {
+          const hRound = hrs < 1 ? Math.max(0.5, Math.round(hrs * 10) / 10) : Math.round(hrs * 10) / 10
+          return `${hRound}h`
         }
-      } else if (estDays > 0) {
-        timeRatio = 0.5
-        timeLabel = `-${estDays}${en ? 'd' : '天'}`
+        const dRound = Math.round((msVal / 86400000) * 10) / 10
+        return en ? `${dRound}d` : `${dRound}天`
       }
 
-      // 2. 金钱消耗（动态储蓄罐水位：0 空心，0<r<=1 波浪水位，>1 全实）
-      let moneyRatio = 0
-      let moneyLabel = '0'
+      const explicitMs = parseExplicitDurationMs(bill && bill.settle && bill.settle.text)
+      const actMs = explicitMs > 0 ? explicitMs : (cAt > 0 && sAt >= cAt ? (sAt - cAt) : -1)
+      let timeRatio = 0.35
+      let timeText = '—'
+      let timeTone = 'ink'
+
+      if (estDays > 0 && actMs >= 0) {
+        const budMs = estDays * 86400000
+        const rawRatio = actMs / budMs
+        timeRatio = Math.max(0.06, Math.min(1, rawRatio))
+        const useHours = actMs < 86400000 && estDays <= 2
+        const actStr = fmtDur(Math.max(actMs, 1800000), useHours)
+        const budStr = useHours ? `${estDays * 24}h` : (en ? `${estDays}d` : `${estDays}天`)
+        const pct = Math.round(rawRatio * 100)
+        if (pct < 98) {
+          const saved = Math.max(1, 100 - pct)
+          timeText = en ? `${actStr} / est ${budStr} (-${saved}%)` : `${actStr} / 预估 ${budStr}（省 ${saved}%）`
+          timeTone = 'green'
+        } else if (pct <= 105) {
+          timeText = en ? `${actStr} / est ${budStr} (on time)` : `${actStr} / 预估 ${budStr}（按期）`
+          timeTone = 'green'
+        } else {
+          const over = Math.min(999, pct - 100)
+          timeText = en ? `${actStr} / est ${budStr} (+${over}%)` : `${actStr} / 预估 ${budStr}（超 ${over}%）`
+          timeTone = 'red'
+        }
+      } else if (actMs >= 0) {
+        timeRatio = 0.45
+        const actStr = fmtDur(Math.max(actMs, 1800000), actMs < 86400000)
+        timeText = en ? `${actStr} (uncapped)` : `实耗 ${actStr}（未锁期限）`
+        timeTone = 'ink'
+      } else if (estDays > 0) {
+        timeRatio = 0.5
+        timeText = en ? `Within ${estDays}d` : `预估 ${estDays} 天内`
+        timeTone = 'ink'
+      }
+
+      // 2. 现金游标尺
       const isNoCash = s.moneyMode === 'none' || (!s.moneyMode && s.cashPct === 0)
+      const isMoneyUncertain = s.moneyMode === 'uncertain'
       const estAmt = parseNum(s.cashAmount)
       const actAmt = parseNum(rm.moneyActual)
       const hasDelta = /[+-]?\d/.test(String(rm.moneyDelta || ''))
       const deltaNum = hasDelta ? parseNum(rm.moneyDelta) : 0
+      let cashRatio = 0
+      let cashText = '—'
+      let cashTone = 'ink'
 
       if (actAmt > 0 && estAmt > 0) {
-        const rawPct = Math.max(1, Math.round((actAmt / estAmt) * 100))
-        moneyRatio = rawPct / 100
-        moneyLabel = rawPct > 200 ? '-200%+' : `-${rawPct}%`
+        const rawR = actAmt / estAmt
+        cashRatio = Math.max(0.06, Math.min(1, rawR))
+        if (rawR > 1.01) {
+          const over = Math.round((rawR - 1) * 100)
+          cashText = en ? `${actAmt} / ${estAmt} RMB (+${over}%)` : `${actAmt} / ${estAmt} RMB（超 ${over}%）`
+          cashTone = 'red'
+        } else {
+          cashText = en ? `${actAmt} / ${estAmt} RMB` : `${actAmt} / ${estAmt} RMB（额度内）`
+          cashTone = rawR < 0.9 ? 'green' : 'ink'
+        }
       } else if (hasDelta && String(rm.moneyDelta || '').includes('%')) {
-        const rawPct = Math.max(1, Math.round(100 + deltaNum))
-        moneyRatio = rawPct / 100
-        moneyLabel = rawPct > 200 ? '-200%+' : `-${rawPct}%`
-      } else if (actAmt > 0) {
-        moneyRatio = 1.1
-        moneyLabel = `-${fmtCompactAmt(actAmt)}`
+        const rawPct = Math.max(0, 100 + deltaNum)
+        cashRatio = Math.max(0.06, Math.min(1, rawPct / 100))
+        if (deltaNum > 0) {
+          cashText = en ? `Overrun (+${Math.round(deltaNum)}%)` : `已超支（+${Math.round(deltaNum)}%）`
+          cashTone = 'red'
+        } else {
+          cashText = en ? `Within cap (${Math.round(deltaNum)}%)` : `未超支（${Math.round(deltaNum)}%）`
+          cashTone = 'green'
+        }
+      } else if (actAmt > 0 && isNoCash) {
+        cashRatio = 1
+        cashText = en ? `${actAmt} RMB (unbudgeted)` : `额外支出 ${actAmt} RMB`
+        cashTone = 'red'
       } else if (isNoCash) {
-        moneyRatio = 0
-        moneyLabel = '0'
+        cashRatio = 0.04
+        cashText = en ? 'No cash (0 spent)' : '无需现金（0 消耗）'
+        cashTone = 'ink'
       } else if (estAmt > 0) {
-        moneyRatio = 0.65
-        moneyLabel = `-${fmtCompactAmt(estAmt)}`
+        cashRatio = 0.18
+        cashText = en ? `Within ${estAmt} RMB cap` : `未超支（${estAmt} RMB 额度内）`
+        cashTone = 'ink'
       } else if (Number(s.cashPct) > 0) {
-        moneyRatio = 0.65
-        moneyLabel = `-${Number(s.cashPct)}%`
-      } else {
-        moneyRatio = 0
-        moneyLabel = '—'
+        cashRatio = 0.18
+        cashText = en ? `Within ${Number(s.cashPct)}% cap` : `未超支（${Number(s.cashPct)}% 额度内）`
+        cashTone = 'ink'
+      } else if (isMoneyUncertain) {
+        cashRatio = actAmt > 0 ? 0.65 : 0.12
+        cashText = actAmt > 0
+          ? (en ? `Spent ${actAmt} RMB (uncapped)` : `实支 ${actAmt} RMB（未设上限）`)
+          : (en ? 'No extra spend reported' : '未见超支（事前未设上限）')
+        cashTone = 'ink'
       }
 
-      return { timeRatio, timeLabel, moneyRatio, moneyLabel }
+      return {
+        timeRatio, timeText, timeTone,
+        cashRatio, cashText, cashTone,
+        anyOver: timeTone === 'red' || cashTone === 'red',
+      }
     }
 
-    function HourglassGlyph({ ratio = 0.5, uid = 'hg' }) {
-      const r = Math.max(0, Math.min(1, Number(ratio) || 0))
-      const topH = (1 - r) * 4.6
-      const botH = r * 4.8
-      const topY = 7.4 - topH
-      const botY = 13.5 - botH
-      return h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
-        h('defs', null,
-          h('clipPath', { id: `${uid}-t` }, h('path', { d: 'M4.2 2.5H11.8L8.6 7.4H7.4Z' })),
-          h('clipPath', { id: `${uid}-b` }, h('path', { d: 'M7.4 8.6H8.6L11.8 13.5H4.2Z' }))),
-        topH > 0.2 ? h('rect', { x: 3, y: topY, width: 10, height: topH + 0.3, fill: 'currentColor', fillOpacity: 0.4, clipPath: `url(#${uid}-t)` }) : null,
-        botH > 0.2 ? h('rect', { x: 3, y: botY, width: 10, height: botH + 0.3, fill: 'currentColor', clipPath: `url(#${uid}-b)` }) : null,
-        h('path', {
-          d: 'M3 2H13M3 14H13M4 2V3.2C4 5.2 6.8 6.8 7.5 8C6.8 9.2 4 10.8 4 12.8V14M12 2V3.2C12 5.2 9.2 6.8 8.5 8C9.2 9.2 12 10.8 12 12.8V14',
-          stroke: 'currentColor', strokeWidth: 1.25, strokeLinecap: 'round', strokeLinejoin: 'round',
-        }))
+    /** 解析结账五节点回路回放（兼容历史老结账单自动派生） */
+    const resolvePostCircuit = (bill, rulers, lang = 'zh') => {
+      const en = lang === 'en'
+      const rc = (bill && bill.reconcile) || {}
+      const rawC = (rc.circuit && typeof rc.circuit === 'object') ? rc.circuit : null
+      const isWin = (bill && bill.verdict) === 'win'
+      const costOver = Boolean(rulers && rulers.anyOver)
+      const fb = {
+        logic: { state: isWin ? 'ok' : 'fail', label: isWin ? (en ? 'Verified' : '已印证') : (en ? 'Falsified' : '假设证伪') },
+        action: { state: 'ok', label: en ? 'Executed' : '已执行' },
+        cost: { state: costOver ? 'fail' : 'ok', label: costOver ? (en ? 'Overrun' : '已超支') : (en ? 'In Cap' : '额度内') },
+        verify: { state: isWin ? 'ok' : 'fail', label: isWin ? (en ? 'Passed' : '已达标') : (en ? 'Missed' : '未达标') },
+        boundary: { state: 'idle', label: en ? 'Untriggered' : '未触发' },
+      }
+      return EXEC_NODE_KEYS.map(k => {
+        const it = rawC && rawC[k] && typeof rawC[k] === 'object' ? rawC[k] : null
+        let st = (it && ['ok', 'fail', 'idle'].includes(it.state)) ? it.state : fb[k].state
+        let sub = (it && String(it.label || '').trim()) ? String(it.label).trim() : fb[k].label
+        if (k === 'cost' && costOver) {
+          st = 'fail'
+          sub = en ? 'Overrun' : '已超支'
+        }
+        return { key: k, name: tr(lang, EXEC_NODE_TR[k]), state: st, sub }
+      })
     }
 
-    function PiggyGlyph({ ratio = 0, uid = 'pg' }) {
-      const r = Math.max(0, Number(ratio) || 0)
-      const full = r > 1
-      const bodyD = 'M14.5 7.2C14.5 4.8 12.2 3.2 9.1 3.2C6 3.2 3.7 4.8 3.7 7.2C3.7 8.4 4.2 9.5 5 10.3V12.5H6.8V11.3C7.5 11.5 8.3 11.6 9.1 11.6C9.9 11.6 10.7 11.5 11.4 11.3V12.5H13.2V10.3C14 9.5 14.5 8.4 14.5 7.2Z'
-      const waveY = 12.4 - Math.min(1, r) * 8.4
-      return h('svg', { width: 15, height: 14, viewBox: '0 0 18 16', fill: 'none', 'aria-hidden': 'true' },
-        !full && r > 0 ? h('defs', null, h('clipPath', { id: `${uid}-c` }, h('path', { d: bodyD }))) : null,
-        full
-          ? h('path', { d: bodyD, fill: 'currentColor', fillOpacity: 0.88, stroke: 'currentColor', strokeWidth: 1.15, strokeLinejoin: 'round' })
-          : h(React.Fragment, null,
-            r > 0 ? h('path', {
-              d: `M2 ${waveY} Q5.5 ${waveY - 1.3} 9 ${waveY} T16 ${waveY} L16 14 L2 14 Z`,
-              fill: 'currentColor', fillOpacity: 0.72, clipPath: `url(#${uid}-c)`,
-            }) : null,
-            h('path', { d: bodyD, stroke: 'currentColor', strokeWidth: 1.15, strokeLinejoin: 'round' })),
-        h('path', { d: 'M14.5 6.8H16.2V8.8H14.5', stroke: 'currentColor', strokeWidth: 1.15, strokeLinejoin: 'round' }),
-        h('path', { d: 'M11.6 3.4L12.6 1.8L13.5 3.8', stroke: 'currentColor', strokeWidth: 1.1, strokeLinejoin: 'round' }),
-        h('line', {
-          x1: 7.4, y1: 5.2, x2: 10.4, y2: 5.2,
-          stroke: full ? 'var(--stub)' : 'currentColor',
-          strokeWidth: full ? 1.3 : 1.1, strokeLinecap: 'round',
-        }))
+    /** 5 节点传导回路矢量 SVG（mode = 'pre' 挂账传导态 | 'post' 结账回放态） */
+    /** 5 节点传导回路矢量 SVG（15px 印刷级细环，精确 388px 坐标系消除等比拉伸，支持 pending 脉冲扫描与错峰落定） */
+    function ActionCircuitSvg({ nodes, mode = 'pre', scanning = false }) {
+      const W = 388
+      const H = 50
+      const r = 7.5
+      const cy = 10
+      const x0 = 22
+      const x1 = W - 22
+      const step = (x1 - x0) / 4
+      const edges = []
+      for (let i = 0; i < 4; i++) {
+        const ax = x0 + i * step + r + 5
+        const bx = x0 + (i + 1) * step - r - 5
+        const nl = nodes[i]
+        const nr = nodes[i + 1]
+        if (scanning || nl.state === 'pending' || nr.state === 'pending') {
+          edges.push(h('line', {
+            key: `e-${i}`, x1: ax, y1: cy, x2: bx, y2: cy,
+            stroke: 'var(--dash)', strokeWidth: 1.15, strokeDasharray: '3 3',
+          }))
+        } else if (mode === 'pre') {
+          const ok = nl.state !== 'break' && nr.state !== 'break'
+          if (ok) {
+            const col = (nl.state === 'full' && nr.state === 'full') ? 'var(--green)' : 'var(--ink)'
+            edges.push(h('g', { key: `e-${i}`, opacity: 0.82 },
+              h('line', { x1: ax, y1: cy, x2: bx - 0.5, y2: cy, stroke: col, strokeWidth: 1.25 }),
+              h('path', { d: `M${bx - 3.6} ${cy - 2.4}L${bx} ${cy}L${bx - 3.6} ${cy + 2.4}`, stroke: col, strokeWidth: 1.25, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' })))
+          } else {
+            const mx = (ax + bx) / 2
+            edges.push(h('g', { key: `e-${i}` },
+              h('line', { x1: ax, y1: cy, x2: mx - 4, y2: cy, stroke: 'var(--dash)', strokeWidth: 1.1, strokeDasharray: '3 2.8' }),
+              h('line', { x1: mx + 4, y1: cy, x2: bx, y2: cy, stroke: 'var(--dash)', strokeWidth: 1.1, strokeDasharray: '3 2.8' }),
+              h('line', { x1: mx - 1.8, y1: cy + 2.8, x2: mx + 1.8, y2: cy - 2.8, stroke: 'var(--red)', strokeOpacity: 0.78, strokeWidth: 1.2, strokeLinecap: 'round' })))
+          }
+        } else {
+          if (nr.state === 'ok') {
+            edges.push(h('g', { key: `e-${i}`, opacity: 0.85 },
+              h('line', { x1: ax, y1: cy, x2: bx - 0.5, y2: cy, stroke: 'var(--green)', strokeWidth: 1.25 }),
+              h('path', { d: `M${bx - 3.6} ${cy - 2.4}L${bx} ${cy}L${bx - 3.6} ${cy + 2.4}`, stroke: 'var(--green)', strokeWidth: 1.25, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' })))
+          } else if (nr.state === 'fail') {
+            const mx = (ax + bx) / 2
+            edges.push(h('g', { key: `e-${i}` },
+              h('line', { x1: ax, y1: cy, x2: mx - 4, y2: cy, stroke: 'var(--redLine)', strokeWidth: 1.1, strokeDasharray: '3 2.8' }),
+              h('line', { x1: mx + 4, y1: cy, x2: bx, y2: cy, stroke: 'var(--redLine)', strokeWidth: 1.1, strokeDasharray: '3 2.8' }),
+              h('line', { x1: mx - 1.8, y1: cy + 2.8, x2: mx + 1.8, y2: cy - 2.8, stroke: 'var(--red)', strokeOpacity: 0.82, strokeWidth: 1.2, strokeLinecap: 'round' })))
+          } else {
+            edges.push(h('line', { key: `e-${i}`, x1: ax, y1: cy, x2: bx, y2: cy, stroke: 'var(--dash)', strokeWidth: 1.1, strokeDasharray: '3 3' }))
+          }
+        }
+      }
+
+      const circles = nodes.map((nd, idx) => {
+        const cx = x0 + idx * step
+        let glyph = null
+        let nameCol = 'var(--ink)'
+        let subCol = 'var(--mid)'
+        const isPend = nd.state === 'pending'
+        if (isPend) {
+          glyph = h('circle', { cx, cy, r, fill: 'var(--paper)', stroke: 'var(--dash)', strokeWidth: 1.2, strokeDasharray: '2.8 2.4' })
+          nameCol = 'var(--dim)'
+          subCol = 'var(--dim)'
+        } else if (mode === 'pre') {
+          if (nd.state === 'full') {
+            glyph = h('g', null,
+              h('circle', { cx, cy, r, fill: 'var(--greenBg)', stroke: 'var(--green)', strokeWidth: 1.35 }),
+              h('circle', { cx, cy, r: 2.5, fill: 'var(--green)' }))
+            subCol = 'var(--green)'
+          } else if (nd.state === 'half') {
+            glyph = h('g', null,
+              h('circle', { cx, cy, r, fill: 'var(--paper)', stroke: 'var(--ink)', strokeOpacity: 0.82, strokeWidth: 1.25 }),
+              h('circle', { cx, cy, r: 2.3, fill: 'var(--ink)', fillOpacity: 0.85 }))
+          } else {
+            glyph = h('g', null,
+              h('circle', { cx, cy, r, fill: 'var(--redBg)', stroke: 'var(--red)', strokeOpacity: 0.72, strokeWidth: 1.15, strokeDasharray: '2.6 2.2' }),
+              h('path', { d: `M${cx - 2.3} ${cy - 2.3}L${cx + 2.3} ${cy + 2.3}M${cx - 2.3} ${cy + 2.3}L${cx + 2.3} ${cy - 2.3}`, stroke: 'var(--red)', strokeOpacity: 0.82, strokeWidth: 1.2, strokeLinecap: 'round' }))
+            nameCol = 'var(--mid)'
+            subCol = 'var(--dim)'
+          }
+        } else {
+          if (nd.state === 'ok') {
+            glyph = h('g', null,
+              h('circle', { cx, cy, r, fill: 'var(--greenBg)', stroke: 'var(--green)', strokeWidth: 1.3 }),
+              h('path', { d: `M${cx - 2.9} ${cy + 0.2}L${cx - 0.7} ${cy + 2.5}L${cx + 3.2} ${cy - 2.1}`, stroke: 'var(--green)', strokeWidth: 1.35, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' }))
+            subCol = 'var(--green)'
+          } else if (nd.state === 'fail') {
+            glyph = h('g', null,
+              h('circle', { cx, cy, r, fill: 'var(--redBg)', stroke: 'var(--red)', strokeWidth: 1.3 }),
+              h('path', { d: `M${cx - 2.4} ${cy - 2.4}L${cx + 2.4} ${cy + 2.4}M${cx - 2.4} ${cy + 2.4}L${cx + 2.4} ${cy - 2.4}`, stroke: 'var(--red)', strokeWidth: 1.3, strokeLinecap: 'round' }))
+            nameCol = 'var(--red)'
+            subCol = 'var(--red)'
+          } else {
+            glyph = h('circle', { cx, cy, r, fill: 'var(--paper)', stroke: 'var(--dash)', strokeWidth: 1.15, strokeDasharray: '2.6 2.2' })
+            nameCol = 'var(--mid)'
+            subCol = 'var(--dim)'
+          }
+        }
+        return h('g', {
+          key: nd.key,
+          className: 'cb-cnode' + (isPend ? ' scanning' : ''),
+          style: { animationDelay: `${idx * (isPend ? 160 : 65)}ms` },
+        },
+          glyph,
+          h('text', { x: cx, y: cy + r + 15, textAnchor: 'middle', fontSize: '11', fontWeight: (nd.state === 'break' || nd.state === 'idle' || isPend) ? '400' : '500', fill: nameCol }, nd.name),
+          h('text', { x: cx, y: cy + r + 29, textAnchor: 'middle', fontSize: '10', fill: subCol, style: { fontVariantNumeric: 'tabular-nums' } }, nd.sub))
+      })
+
+      return h('div', { className: 'cb-circuit-wrap' },
+        h('svg', { className: 'cb-circuit-svg', viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' }, edges, circles))
+    }
+
+    /** 挂账等待态：0ms 纯代码即时点亮「代价」节点，其余 4 节点脉冲扫描 */
+    function ExecPendingStub({ bill, lang, phaseTxt }) {
+      const en = lang === 'en'
+      const s = (bill && bill.stake) || {}
+      const moneyM = s.moneyMode || (Number(s.cashPct) > 0 ? 'locked' : (s.cashPct === 0 ? 'none' : 'uncertain'))
+      const timeM = s.timeMode || (Number(s.days) > 0 ? 'locked' : 'uncertain')
+      const otherM = s.otherMode || (String(s.other || '').trim() ? 'locked' : 'uncertain')
+      const c1 = timeM === 'locked' ? 1 : 0
+      const c2 = (moneyM !== 'uncertain' && otherM !== 'uncertain') ? 1 : 0
+      const costPts = Math.round(2.5 * (0.6 * c1 + 0.4 * c2) * 10) / 10
+      const costState = (c1 && c2) ? 'full' : ((c1 || c2) ? 'half' : 'break')
+      const scanNodes = EXEC_NODE_KEYS.map(k => ({
+        key: k,
+        name: tr(lang, EXEC_NODE_TR[k]),
+        state: k === 'cost' ? costState : 'pending',
+        sub: k === 'cost' ? (costPts > 0 ? `+${costPts.toFixed(1)}` : '0.0') : '···',
+      }))
+      return h(React.Fragment, null,
+        h('div', { className: 'cb-exec-head' },
+          h('div', { className: 'cb-r-sec', style: { marginBottom: 0 } }, tr(lang, 'aiEval')),
+          h('div', { className: 'cb-exec-score-inline' },
+            `${tr(lang, 'execLbl')}${en ? ': ' : '：'}`,
+            h('span', { className: 'cb-exec-score-val', style: { color: 'var(--dim)' } }, '—.—'))),
+        h(ActionCircuitSvg, { nodes: scanNodes, mode: 'pre', scanning: true }),
+        h('div', { className: 'cb-stream-meta', style: { marginTop: '2px' } },
+          h('span', { className: 'cb-spin' }), phaseTxt, '·', h(ElapsedText, { startAt: bill.pendingAt, lang })))
+    }
+
+    /** 结账等待态：立即显示事前分 + 游标尺微光扫过 + 5 节点回放脉冲扫描 */
+    function SettlePendingStub({ bill, lang, phaseTxt }) {
+      const preScore = resolvePreExecScore(bill)
+      const preTxt = preScore !== null ? preScore.toFixed(1) : '—'
+      const scanNodes = EXEC_NODE_KEYS.map(k => ({
+        key: k, name: tr(lang, EXEC_NODE_TR[k]), state: 'pending', sub: '···',
+      }))
+      return h(React.Fragment, null,
+        h('div', { className: 'cb-settle-split' },
+          h('div', { className: 'cb-settle-pre' },
+            h('span', { className: 'cb-settle-pre-v', style: { color: 'var(--mid)' } }, preTxt)),
+          h('div', { className: 'cb-rulers' },
+            h('div', { className: 'cb-ruler-item' },
+              h('div', { className: 'cb-ruler-top' },
+                h('span', { className: 'cb-ruler-k' }, tr(lang, 'rulerTime')),
+                h('span', { className: 'cb-ruler-v', style: { color: 'var(--dim)' } }, '···')),
+              h('div', { className: 'cb-ruler-track-wrap' },
+                h('div', { className: 'cb-ruler-track' }, h('div', { className: 'cb-ruler-shimmer' })),
+                h('span', { className: 'cb-ruler-cap' }))),
+            h('div', { className: 'cb-ruler-item' },
+              h('div', { className: 'cb-ruler-top' },
+                h('span', { className: 'cb-ruler-k' }, tr(lang, 'rulerCash')),
+                h('span', { className: 'cb-ruler-v', style: { color: 'var(--dim)' } }, '···')),
+              h('div', { className: 'cb-ruler-track-wrap' },
+                h('div', { className: 'cb-ruler-track' }, h('div', { className: 'cb-ruler-shimmer', style: { animationDelay: '220ms' } })),
+                h('span', { className: 'cb-ruler-cap' }))))),
+        h(ActionCircuitSvg, { nodes: scanNodes, mode: 'post', scanning: true }),
+        h('div', { className: 'cb-stream-meta', style: { marginTop: '2px' } },
+          h('span', { className: 'cb-spin' }), phaseTxt, '·', h(ElapsedText, { startAt: bill.pendingAt, lang })))
+    }
+
+    function ExecOpenStub({ exec, lang, onOpenModel }) {
+      const en = lang === 'en'
+      const score = Number(exec.score) || 0
+      const sTxt = en ? score.toFixed(1) : `${score.toFixed(1)} 分`
+      const scoreCol = score >= 7.0 ? 'var(--green)' : (score >= 4.5 ? 'var(--ink)' : 'var(--red)')
+
+      const nodes = (exec.nodes || []).map(n => ({
+        key: n.key,
+        name: tr(lang, EXEC_NODE_TR[n.key] || 'nodeAction'),
+        state: n.state,
+        sub: n.points > 0 ? `+${Number(n.points).toFixed(1)}` : '0.0',
+        defect: n.defect || '',
+      }))
+      const defects = nodes.filter(n => n.state !== 'full' && n.defect)
+      const scoreClick = onOpenModel ? {
+        className: 'cb-exec-score-inline cb-exec-click',
+        role: 'button',
+        tabIndex: 0,
+        onClick: () => onOpenModel('executability-v2'),
+        onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenModel('executability-v2') } },
+      } : { className: 'cb-exec-score-inline' }
+
+      return h(React.Fragment, null,
+        h('div', { className: 'cb-exec-head' },
+          h('div', { className: 'cb-r-sec', style: { marginBottom: 0 } }, tr(lang, 'aiEval')),
+          h('div', scoreClick,
+            `${tr(lang, 'execLbl')}${en ? ': ' : '：'}`,
+            h('span', { className: 'cb-exec-score-val', style: { color: scoreCol } }, sTxt))),
+        h(ActionCircuitSvg, { nodes, mode: 'pre' }),
+        defects.length ? h('div', { className: 'cb-defects' },
+          defects.map((d, di) => h('div', { key: d.key, className: 'cb-defect-row', style: { animationDelay: `${160 + di * 55}ms` } },
+            h('span', {
+              className: 'cb-defect-tag',
+              style: { color: d.state === 'break' ? 'var(--red)' : 'var(--mid)' },
+            }, d.name),
+            h('span', { className: 'cb-defect-txt' + (d.state === 'break' ? ' brk' : '') }, d.defect)))) : null)
+    }
+
+    function ExecSettledStub({ bill, lang, onOpenModel }) {
+      const preScore = resolvePreExecScore(bill)
+      const preTxt = preScore !== null ? preScore.toFixed(1) : '—'
+      const rulers = calcSettleRulers(bill, lang)
+      const postNodes = resolvePostCircuit(bill, rulers, lang)
+      const toneFill = t => (t === 'green' ? 'var(--green)' : t === 'red' ? 'var(--red)' : 'var(--mid)')
+      const toneTxt = t => (t === 'green' ? 'var(--green)' : t === 'red' ? 'var(--red)' : 'var(--ink)')
+      const preClick = onOpenModel ? {
+        className: 'cb-settle-pre cb-exec-click',
+        role: 'button',
+        tabIndex: 0,
+        onClick: () => onOpenModel('executability-v2'),
+        onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenModel('executability-v2') } },
+      } : { className: 'cb-settle-pre' }
+
+      return h(React.Fragment, null,
+        h('div', { className: 'cb-settle-split' },
+          h('div', preClick,
+            h('span', { className: 'cb-settle-pre-v' }, preTxt)),
+          h('div', { className: 'cb-rulers' },
+            h('div', { className: 'cb-ruler-item' },
+              h('div', { className: 'cb-ruler-top' },
+                h('span', { className: 'cb-ruler-k' }, tr(lang, 'rulerTime')),
+                h('span', { className: 'cb-ruler-v' + (rulers.timeTone !== 'ink' ? ' hi' : ''), style: { color: toneTxt(rulers.timeTone) } }, rulers.timeText)),
+              h('div', { className: 'cb-ruler-track-wrap' },
+                h('div', { className: 'cb-ruler-track' },
+                  h('div', {
+                    className: 'cb-ruler-fill',
+                    style: { width: `${Math.round(Math.min(1, rulers.timeRatio) * 100)}%`, background: toneFill(rulers.timeTone) },
+                  })),
+                h('span', { className: 'cb-ruler-cap' }))),
+            h('div', { className: 'cb-ruler-item' },
+              h('div', { className: 'cb-ruler-top' },
+                h('span', { className: 'cb-ruler-k' }, tr(lang, 'rulerCash')),
+                h('span', { className: 'cb-ruler-v' + (rulers.cashTone !== 'ink' ? ' hi' : ''), style: { color: toneTxt(rulers.cashTone) } }, rulers.cashText)),
+              h('div', { className: 'cb-ruler-track-wrap' },
+                h('div', { className: 'cb-ruler-track' },
+                  h('div', {
+                    className: 'cb-ruler-fill',
+                    style: { width: `${Math.round(Math.min(1, rulers.cashRatio) * 100)}%`, background: toneFill(rulers.cashTone), animationDelay: '90ms' },
+                  })),
+                h('span', { className: 'cb-ruler-cap' }))))),
+        h(ActionCircuitSvg, { nodes: postNodes, mode: 'post' }))
     }
 
     const fmtMMSS = ms => {
@@ -1560,22 +2011,13 @@ window.__ModuleLoader__.load({
       if (useSettledAi) {
         stubTitle = tr(lang, 'reconcile')
         if (bill.auditPending) {
-          const draft = String(bill.auditDraft || '')
-          const phaseTxt = bill.auditPhase === 'write'
-            ? (lang === 'en' ? 'Writing…' : '正在撰写')
-            : (lang === 'en' ? 'Reading…' : '正在识别')
-          stubBody = draft
-            ? h(React.Fragment, null,
-              h('div', { className: 'cb-ai-advice' }, draft, h('span', { className: 'cb-caret' })),
-              h('div', { className: 'cb-stream-meta' }, phaseTxt, '·', h(ElapsedText, { startAt: bill.pendingAt, lang })))
-            : h('div', { className: 'cb-stream-meta', style: { marginTop: 0 } },
-              h('span', { className: 'cb-spin' }), phaseTxt, '·', h(ElapsedText, { startAt: bill.pendingAt, lang }))
+          const phaseTxt = bill.auditPhase === 'vision'
+            ? (lang === 'en' ? 'Reading evidence…' : '正在读取实证')
+            : (lang === 'en' ? 'Reconciling…' : '正在核算对账')
+          stubBody = h(SettlePendingStub, { bill, lang, phaseTxt })
         } else if (bill.auditFailed) {
           stubBody = failRow(bill.auditError, 'audit')
         } else if (rc) {
-          const sp = calcCompactSpend(bill, lang)
-          const uid = String(bill.id || 'b').replace(/[^a-zA-Z0-9]/g, '').slice(-8) || 'b'
-          const rcText = rc.summary || [rc.prediction, rc.structure].filter(Boolean).join('\n')
           const rcCoord = typeof rc.inputControllable === 'boolean'
             ? { inputControllable: rc.inputControllable, resultPredictable: rc.resultPredictable === true }
             : (ev && ev.evalStatus === 'valid' ? ev : null)
@@ -1583,15 +2025,7 @@ window.__ModuleLoader__.load({
             ? rc.models
             : (ev && Array.isArray(ev.models) ? ev.models : null)
           stubBody = h(React.Fragment, null,
-            rcText ? h('div', { className: 'cb-ai-advice' }, rcText) : null,
-            h('div', { className: 'cb-spend-row' },
-              h('span', { className: 'cb-spend-item' },
-                h(HourglassGlyph, { ratio: sp.timeRatio, uid: `hg-${uid}` }),
-                h('span', null, sp.timeLabel)),
-              h('span', { className: 'cb-spend-sep' }),
-              h('span', { className: 'cb-spend-item' },
-                h(PiggyGlyph, { ratio: sp.moneyRatio, uid: `pg-${uid}` }),
-                h('span', null, sp.moneyLabel))),
+            h(ExecSettledStub, { bill, lang, onOpenModel }),
             h('div', { className: 'cb-ai-note' }, tr(lang, 'aiDebugNote')),
             renderBadgeRow(rcCoord, rcModels, false))
         } else if (hasLegacyAudit) {
@@ -1606,28 +2040,35 @@ window.__ModuleLoader__.load({
         const gateOnly = bill.status === 'draft' && (!ev || ev.evalStatus !== 'valid')
         stubTitle = gateOnly ? tr(lang, 'stubIdentify') : tr(lang, 'aiEval')
         if (bill.anchorPending) {
-          const draft = String(bill.anchorDraft || '')
-          const phaseTxt = bill.anchorPhase === 'write'
-            ? (lang === 'en' ? 'Writing…' : '正在撰写')
-            : (lang === 'en' ? 'Checking…' : '正在识别')
-          stubBody = draft
-            ? h(React.Fragment, null,
-              h('div', { className: 'cb-ai-advice' }, draft, h('span', { className: 'cb-caret' })),
-              h('div', { className: 'cb-stream-meta' }, phaseTxt, '·', h(ElapsedText, { startAt: bill.pendingAt, lang })))
-            : h('div', { className: 'cb-stream-meta', style: { marginTop: 0 } },
-              h('span', { className: 'cb-spin' }), phaseTxt, '·', h(ElapsedText, { startAt: bill.pendingAt, lang }))
+          const phaseTxt = lang === 'en' ? 'Scanning circuit…' : '正在识别传导回路'
+          stubTitle = ''
+          stubBody = h(ExecPendingStub, { bill, lang, phaseTxt })
         } else if (bill.anchorFailed) {
           stubBody = failRow(bill.anchorError, 'anchor')
         } else if (ev && ev.evalStatus === 'valid') {
-          stubBody = h(React.Fragment, null,
-            ev.advice ? h('div', { className: 'cb-ai-advice' }, ev.advice) : null,
-            ev.domainReason ? h('div', { className: 'cb-ai-reason' }, ev.domainReason) : null,
-            h('div', { className: 'cb-ai-note' }, tr(lang, 'aiDebugNote')),
-            renderBadgeRow(ev, ev.models, true),
-            (ev.downside && ev.downside.irreversible)
-              ? h('div', { className: 'cb-flag-row' },
-                h('span', { className: 'cb-flag red' }, tr(lang, 'riskIrreversible')))
-              : null)
+          if (ev.exec && Array.isArray(ev.exec.nodes)) {
+            // 版式 1 顶栏已内聚「挂账 · AI 洞察」眉标与右侧大号 x.x 主分，外层 stubTitle 留空免重影
+            stubTitle = ''
+            stubBody = h(React.Fragment, null,
+              h(ExecOpenStub, { exec: ev.exec, lang, onOpenModel }),
+              h('div', { className: 'cb-ai-note' }, tr(lang, 'aiDebugNote')),
+              renderBadgeRow(ev, ev.models, true),
+              (ev.downside && ev.downside.irreversible)
+                ? h('div', { className: 'cb-flag-row' },
+                  h('span', { className: 'cb-flag red' }, tr(lang, 'riskIrreversible')))
+                : null)
+          } else {
+            // 历史旧挂账单兼容：保留原有 advice 展示，点「重新洞察」一键升级为可执行性回路
+            stubBody = h(React.Fragment, null,
+              ev.advice ? h('div', { className: 'cb-ai-advice' }, ev.advice) : null,
+              ev.domainReason ? h('div', { className: 'cb-ai-reason' }, ev.domainReason) : null,
+              h('div', { className: 'cb-ai-note' }, tr(lang, 'aiDebugNote')),
+              renderBadgeRow(ev, ev.models, true),
+              (ev.downside && ev.downside.irreversible)
+                ? h('div', { className: 'cb-flag-row' },
+                  h('span', { className: 'cb-flag red' }, tr(lang, 'riskIrreversible')))
+                : null)
+          }
         } else if (ev && bill.status === 'draft') {
           // 门禁未通过的草稿：一句识别结论 + 三条检查（红色只由整卡边框承担）
           const hasRewrite = Boolean(ev.gateMessage && String(ev.gateMessage).trim())
@@ -1690,9 +2131,9 @@ window.__ModuleLoader__.load({
           !hasAiSection ? footNode : null),
         // 下半浅灰：唯一 AI 洞察区（结账后覆盖挂账洞察，顶行右侧留空）
         hasAiSection ? h('div', { className: 'cb-r-stub' },
-          h('div', { className: 'cb-r-sec' + (gateHit ? ' cb-r-sec-row' : '') },
+          stubTitle ? h('div', { className: 'cb-r-sec' + (gateHit ? ' cb-r-sec-row' : '') },
             h('span', null, stubTitle),
-            gateHit ? h(AutoDelText, { expireAt: bill.expireAt, lang }) : null),
+            gateHit ? h(AutoDelText, { expireAt: bill.expireAt, lang }) : null) : null,
           stubBody,
           footNode) : null)
     }
@@ -2414,119 +2855,224 @@ window.__ModuleLoader__.load({
             y += 15
           }
 
-          if (useSettledAi && rc) {
-            text(tr(lang, 'reconcile'), CX, y, T4, C.dim)
-            y += 14 + 10
+          // 像素安全单行截断（防止游标尺长文本或英文短标碰头/粘连）
+          const fitSingle = (str, font, maxW) => {
+            ctx.font = font
+            const raw = String(str || '')
+            if (!maxW || ctx.measureText(raw).width <= maxW) return raw
+            const chars = Array.from(raw)
+            while (chars.length > 1 && ctx.measureText(chars.join('') + '…').width > maxW) chars.pop()
+            return chars.join('') + '…'
+          }
 
-            // 1. 覆写文本反馈
-            const rcText = rc.summary || [rc.prediction, rc.structure].filter(Boolean).join('\n')
-            if (rcText) para(rcText, T3, C.ink, 23, CW, CX, 0, '0.25px')
-
-            // 2. 单色动态沙漏 + 储蓄罐消耗行
-            const sp = calcCompactSpend(bill, lang)
-            y += 10
+          // 矢量绘制 5 节点印刷级细环传导/回放回路（测量遍与绘制遍 y 增量严格一致）
+          const drawCanvasCircuit = (nodes, mode) => {
+            y += 12
+            const rNode = 7.5
+            const cy = y + rNode
+            const x0 = CX + 18
+            const x1 = CR - 18
+            const step = (x1 - x0) / 4
             if (drawing) {
-              const drawHourglass = (gx, gy, ratio) => {
-                const r = Math.max(0, Math.min(1, Number(ratio) || 0))
-                ctx.save()
-                ctx.translate(gx, gy)
-                ctx.scale(14 / 16, 14 / 16)
-                ctx.fillStyle = C.ink
-                ctx.strokeStyle = C.ink
-                ctx.lineWidth = 1.25
-                ctx.lineCap = 'round'
-                ctx.lineJoin = 'round'
-                const topH = (1 - r) * 4.6
-                if (topH > 0.2) {
-                  ctx.save()
-                  ctx.beginPath(); ctx.moveTo(4.2, 2.5); ctx.lineTo(11.8, 2.5); ctx.lineTo(8.6, 7.4); ctx.lineTo(7.4, 7.4); ctx.closePath(); ctx.clip()
-                  ctx.globalAlpha = 0.4; ctx.fillRect(3, 7.4 - topH, 10, topH + 0.3)
-                  ctx.restore()
-                }
-                const botH = r * 4.8
-                if (botH > 0.2) {
-                  ctx.save()
-                  ctx.beginPath(); ctx.moveTo(7.4, 8.6); ctx.lineTo(8.6, 8.6); ctx.lineTo(11.8, 13.5); ctx.lineTo(4.2, 13.5); ctx.closePath(); ctx.clip()
-                  ctx.fillRect(3, 13.5 - botH, 10, botH + 0.3)
-                  ctx.restore()
-                }
-                ctx.beginPath()
-                ctx.moveTo(3, 2); ctx.lineTo(13, 2)
-                ctx.moveTo(3, 14); ctx.lineTo(13, 14)
-                ctx.moveTo(4, 2); ctx.lineTo(4, 3.2); ctx.bezierCurveTo(4, 5.2, 6.8, 6.8, 7.5, 8); ctx.bezierCurveTo(6.8, 9.2, 4, 10.8, 4, 12.8); ctx.lineTo(4, 14)
-                ctx.moveTo(12, 2); ctx.lineTo(12, 3.2); ctx.bezierCurveTo(12, 5.2, 9.2, 6.8, 8.5, 8); ctx.bezierCurveTo(9.2, 9.2, 12, 10.8, 12, 12.8); ctx.lineTo(12, 14)
-                ctx.stroke()
-                ctx.restore()
-              }
-              const drawPiggy = (gx, gy, ratio) => {
-                const r = Math.max(0, Number(ratio) || 0)
-                const full = r > 1
-                const bodyPath = () => {
-                  ctx.beginPath()
-                  ctx.moveTo(14.5, 7.2)
-                  ctx.bezierCurveTo(14.5, 4.8, 12.2, 3.2, 9.1, 3.2)
-                  ctx.bezierCurveTo(6, 3.2, 3.7, 4.8, 3.7, 7.2)
-                  ctx.bezierCurveTo(3.7, 8.4, 4.2, 9.5, 5, 10.3)
-                  ctx.lineTo(5, 12.5); ctx.lineTo(6.8, 12.5); ctx.lineTo(6.8, 11.3)
-                  ctx.bezierCurveTo(7.5, 11.5, 8.3, 11.6, 9.1, 11.6)
-                  ctx.bezierCurveTo(9.9, 11.6, 10.7, 11.5, 11.4, 11.3)
-                  ctx.lineTo(11.4, 12.5); ctx.lineTo(13.2, 12.5); ctx.lineTo(13.2, 10.3)
-                  ctx.bezierCurveTo(14, 9.5, 14.5, 8.4, 14.5, 7.2)
-                  ctx.closePath()
-                }
-                ctx.save()
-                ctx.translate(gx, gy)
-                ctx.scale(15 / 18, 14 / 16)
-                ctx.fillStyle = C.ink
-                ctx.strokeStyle = C.ink
-                ctx.lineWidth = 1.15
-                ctx.lineCap = 'round'
-                ctx.lineJoin = 'round'
-                if (full) {
-                  bodyPath(); ctx.save(); ctx.globalAlpha = 0.88; ctx.fill(); ctx.restore(); ctx.stroke()
-                } else {
-                  if (r > 0) {
-                    const waveY = 12.4 - Math.min(1, r) * 8.4
+              for (let i = 0; i < 4; i++) {
+                const ax = x0 + i * step + rNode + 4.5
+                const bx = x0 + (i + 1) * step - rNode - 4.5
+                const nl = nodes[i]
+                const nr = nodes[i + 1]
+                if (mode === 'pre') {
+                  if (nl.state !== 'break' && nr.state !== 'break') {
+                    const col = (nl.state === 'full' && nr.state === 'full') ? C.green : C.ink
                     ctx.save()
-                    bodyPath(); ctx.clip()
-                    ctx.globalAlpha = 0.72
-                    ctx.beginPath()
-                    ctx.moveTo(2, waveY)
-                    ctx.quadraticCurveTo(5.5, waveY - 1.3, 9, waveY)
-                    ctx.quadraticCurveTo(12.5, waveY + 1.3, 16, waveY)
-                    ctx.lineTo(16, 14); ctx.lineTo(2, 14); ctx.closePath(); ctx.fill()
+                    ctx.globalAlpha = 0.82
+                    ctx.strokeStyle = col; ctx.lineWidth = 1.25; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+                    ctx.beginPath(); ctx.moveTo(ax, cy); ctx.lineTo(bx - 0.5, cy); ctx.stroke()
+                    ctx.beginPath(); ctx.moveTo(bx - 3.4, cy - 2.2); ctx.lineTo(bx, cy); ctx.lineTo(bx - 3.4, cy + 2.2); ctx.stroke()
+                    ctx.restore()
+                  } else {
+                    const mx = (ax + bx) / 2
+                    ctx.save()
+                    ctx.strokeStyle = C.lineStub; ctx.lineWidth = 1.1; ctx.setLineDash([3, 2.8])
+                    ctx.beginPath(); ctx.moveTo(ax, cy); ctx.lineTo(mx - 3.8, cy); ctx.moveTo(mx + 3.8, cy); ctx.lineTo(bx, cy); ctx.stroke()
+                    ctx.setLineDash([])
+                    ctx.globalAlpha = 0.78
+                    ctx.strokeStyle = C.red; ctx.lineWidth = 1.2; ctx.lineCap = 'round'
+                    ctx.beginPath(); ctx.moveTo(mx - 1.8, cy + 2.8); ctx.lineTo(mx + 1.8, cy - 2.8); ctx.stroke()
                     ctx.restore()
                   }
-                  bodyPath(); ctx.stroke()
+                } else {
+                  if (nr.state === 'ok') {
+                    ctx.save()
+                    ctx.globalAlpha = 0.85
+                    ctx.strokeStyle = C.green; ctx.lineWidth = 1.25; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+                    ctx.beginPath(); ctx.moveTo(ax, cy); ctx.lineTo(bx - 0.5, cy); ctx.stroke()
+                    ctx.beginPath(); ctx.moveTo(bx - 3.4, cy - 2.2); ctx.lineTo(bx, cy); ctx.lineTo(bx - 3.4, cy + 2.2); ctx.stroke()
+                    ctx.restore()
+                  } else if (nr.state === 'fail') {
+                    const mx = (ax + bx) / 2
+                    ctx.save()
+                    ctx.strokeStyle = C.red; ctx.globalAlpha = 0.45; ctx.lineWidth = 1.1; ctx.setLineDash([3, 2.8])
+                    ctx.beginPath(); ctx.moveTo(ax, cy); ctx.lineTo(mx - 3.8, cy); ctx.moveTo(mx + 3.8, cy); ctx.lineTo(bx, cy); ctx.stroke()
+                    ctx.setLineDash([])
+                    ctx.globalAlpha = 0.82; ctx.lineWidth = 1.2; ctx.lineCap = 'round'
+                    ctx.beginPath(); ctx.moveTo(mx - 1.8, cy + 2.8); ctx.lineTo(mx + 1.8, cy - 2.8); ctx.stroke()
+                    ctx.restore()
+                  } else {
+                    ctx.save()
+                    ctx.strokeStyle = C.lineStub; ctx.lineWidth = 1.1; ctx.setLineDash([3, 3])
+                    ctx.beginPath(); ctx.moveTo(ax, cy); ctx.lineTo(bx, cy); ctx.stroke()
+                    ctx.restore()
+                  }
                 }
-                ctx.beginPath()
-                ctx.moveTo(14.5, 6.8); ctx.lineTo(16.2, 6.8); ctx.lineTo(16.2, 8.8); ctx.lineTo(14.5, 8.8)
-                ctx.moveTo(11.6, 3.4); ctx.lineTo(12.6, 1.8); ctx.lineTo(13.5, 3.8)
-                ctx.stroke()
-                ctx.beginPath()
-                ctx.strokeStyle = full ? C.stub : C.ink
-                ctx.lineWidth = full ? 1.3 : 1.1
-                ctx.moveTo(7.4, 5.2); ctx.lineTo(10.4, 5.2)
-                ctx.stroke()
-                ctx.restore()
               }
-              let sx = CX
-              drawHourglass(sx, y, sp.timeRatio)
-              sx += 19
-              text(sp.timeLabel, sx, y + 1, T4B, C.ink, 'left', '0.1px')
-              ctx.font = T4B
-              sx += ctx.measureText(sp.timeLabel).width + 12
-              ctx.fillStyle = C.lineStub
-              ctx.fillRect(sx, y + 2, 1, 10)
-              sx += 13
-              drawPiggy(sx, y, sp.moneyRatio)
-              sx += 20
-              text(sp.moneyLabel, sx, y + 1, T4B, C.ink, 'left', '0.1px')
+
+              nodes.forEach((nd, idx) => {
+                const cx = x0 + idx * step
+                let nameCol = C.ink
+                let subCol = C.mid
+                ctx.save()
+                if (mode === 'pre') {
+                  if (nd.state === 'full') {
+                    ctx.fillStyle = C.greenBg
+                    ctx.beginPath(); ctx.arc(cx, cy, rNode, 0, Math.PI * 2); ctx.fill()
+                    ctx.strokeStyle = C.green; ctx.lineWidth = 1.3
+                    ctx.beginPath(); ctx.arc(cx, cy, rNode, 0, Math.PI * 2); ctx.stroke()
+                    ctx.fillStyle = C.green
+                    ctx.beginPath(); ctx.arc(cx, cy, 2.4, 0, Math.PI * 2); ctx.fill()
+                    subCol = C.green
+                  } else if (nd.state === 'half') {
+                    ctx.fillStyle = C.paper
+                    ctx.beginPath(); ctx.arc(cx, cy, rNode, 0, Math.PI * 2); ctx.fill()
+                    ctx.globalAlpha = 0.82
+                    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2
+                    ctx.beginPath(); ctx.arc(cx, cy, rNode, 0, Math.PI * 2); ctx.stroke()
+                    ctx.fillStyle = C.ink
+                    ctx.beginPath(); ctx.arc(cx, cy, 2.2, 0, Math.PI * 2); ctx.fill()
+                  } else {
+                    ctx.fillStyle = C.redBg
+                    ctx.beginPath(); ctx.arc(cx, cy, rNode, 0, Math.PI * 2); ctx.fill()
+                    ctx.globalAlpha = 0.75
+                    ctx.strokeStyle = C.red; ctx.lineWidth = 1.15; ctx.setLineDash([2.5, 2.2])
+                    ctx.beginPath(); ctx.arc(cx, cy, rNode, 0, Math.PI * 2); ctx.stroke()
+                    ctx.setLineDash([])
+                    ctx.strokeStyle = C.red; ctx.lineWidth = 1.2; ctx.lineCap = 'round'
+                    ctx.beginPath()
+                    ctx.moveTo(cx - 2.2, cy - 2.2); ctx.lineTo(cx + 2.2, cy + 2.2)
+                    ctx.moveTo(cx - 2.2, cy + 2.2); ctx.lineTo(cx + 2.2, cy - 2.2)
+                    ctx.stroke()
+                    nameCol = C.mid
+                    subCol = C.dim
+                  }
+                } else {
+                  if (nd.state === 'ok') {
+                    ctx.fillStyle = C.greenBg
+                    ctx.beginPath(); ctx.arc(cx, cy, rNode, 0, Math.PI * 2); ctx.fill()
+                    ctx.strokeStyle = C.green; ctx.lineWidth = 1.3
+                    ctx.beginPath(); ctx.arc(cx, cy, rNode, 0, Math.PI * 2); ctx.stroke()
+                    ctx.strokeStyle = C.green; ctx.lineWidth = 1.35; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+                    ctx.beginPath()
+                    ctx.moveTo(cx - 2.8, cy + 0.2); ctx.lineTo(cx - 0.7, cy + 2.4); ctx.lineTo(cx + 3.1, cy - 2.0)
+                    ctx.stroke()
+                    subCol = C.green
+                  } else if (nd.state === 'fail') {
+                    ctx.fillStyle = C.redBg
+                    ctx.beginPath(); ctx.arc(cx, cy, rNode, 0, Math.PI * 2); ctx.fill()
+                    ctx.strokeStyle = C.red; ctx.lineWidth = 1.3
+                    ctx.beginPath(); ctx.arc(cx, cy, rNode, 0, Math.PI * 2); ctx.stroke()
+                    ctx.strokeStyle = C.red; ctx.lineWidth = 1.3; ctx.lineCap = 'round'
+                    ctx.beginPath()
+                    ctx.moveTo(cx - 2.3, cy - 2.3); ctx.lineTo(cx + 2.3, cy + 2.3)
+                    ctx.moveTo(cx - 2.3, cy + 2.3); ctx.lineTo(cx + 2.3, cy - 2.3)
+                    ctx.stroke()
+                    nameCol = C.red
+                    subCol = C.red
+                  } else {
+                    ctx.fillStyle = C.paper
+                    ctx.beginPath(); ctx.arc(cx, cy, rNode, 0, Math.PI * 2); ctx.fill()
+                    ctx.strokeStyle = C.dim; ctx.lineWidth = 1.1; ctx.setLineDash([2.5, 2.2])
+                    ctx.beginPath(); ctx.arc(cx, cy, rNode, 0, Math.PI * 2); ctx.stroke()
+                    nameCol = C.mid
+                    subCol = C.dim
+                  }
+                }
+                ctx.restore()
+                const fSub = F(10, 400)
+                const safeSub = fitSingle(nd.sub, fSub, step - 6)
+                text(nd.name, cx, cy + rNode + 7, (nd.state === 'break' || nd.state === 'idle') ? T4 : T4B, nameCol, 'center', '0.1px')
+                text(safeSub, cx, cy + rNode + 21, fSub, subCol, 'center', '0px')
+              })
             }
-            y += 16
+            y += rNode * 2 + 37
+          }
+
+          if (useSettledAi && rc) {
+            text(tr(lang, 'reconcile'), CX, y, T4, C.dim)
+            y += 14 + 8
+
+            // 1. 左居中事前分 x.x | 右 3px 柔和耗时与现金双轴游标尺（带防碰头截断）
+            const preScore = resolvePreExecScore(bill)
+            const preTxt = preScore !== null ? preScore.toFixed(1) : '—'
+            const rulers = calcSettleRulers(bill, lang)
+            const toneBar = t => (t === 'green' ? C.green : t === 'red' ? C.red : C.mid)
+            const toneTxt = t => (t === 'green' ? C.green : t === 'red' ? C.red : C.ink)
+            const splitH = 48
+            const divX = CX + 62
+            const rx = divX + 14
+            const rw = CR - rx
+
+            text(preTxt, CX + (divX - CX - 6) / 2, y + 13, F(22, 700), C.ink, 'center', '-0.3px')
+            if (drawing) {
+              ctx.fillStyle = C.lineStub
+              ctx.fillRect(divX, y + 2, 1, splitH - 4)
+            }
+
+            // Ruler 1: Time
+            const fRVal1 = rulers.timeTone !== 'ink' ? T4B : T4
+            ctx.font = T4
+            const tLblW = ctx.measureText(tr(lang, 'rulerTime')).width
+            const safeTimeTxt = fitSingle(rulers.timeText, fRVal1, rw - tLblW - 10)
+            text(tr(lang, 'rulerTime'), rx, y + 1, T4, C.dim, 'left', '0.1px')
+            text(safeTimeTxt, CR, y + 1, fRVal1, toneTxt(rulers.timeTone), 'right', '0.1px')
+            if (drawing) {
+              const by1 = y + 17
+              ctx.fillStyle = C.mutedTrack
+              roundRect(ctx, rx, by1, rw, 3, 1.5); ctx.fill()
+              ctx.fillStyle = toneBar(rulers.timeTone)
+              roundRect(ctx, rx, by1, Math.max(5, Math.round(rw * Math.min(1, rulers.timeRatio))), 3, 1.5); ctx.fill()
+              ctx.fillStyle = C.lineStub
+              ctx.fillRect(CR - 1.2, by1 - 2, 1.2, 7)
+            }
+
+            // Ruler 2: Cash
+            const fRVal2 = rulers.cashTone !== 'ink' ? T4B : T4
+            ctx.font = T4
+            const cLblW = ctx.measureText(tr(lang, 'rulerCash')).width
+            const safeCashTxt = fitSingle(rulers.cashText, fRVal2, rw - cLblW - 10)
+            text(tr(lang, 'rulerCash'), rx, y + 27, T4, C.dim, 'left', '0.1px')
+            text(safeCashTxt, CR, y + 27, fRVal2, toneTxt(rulers.cashTone), 'right', '0.1px')
+            if (drawing) {
+              const by2 = y + 43
+              ctx.fillStyle = C.mutedTrack
+              roundRect(ctx, rx, by2, rw, 3, 1.5); ctx.fill()
+              ctx.fillStyle = toneBar(rulers.cashTone)
+              roundRect(ctx, rx, by2, Math.max(5, Math.round(rw * Math.min(1, rulers.cashRatio))), 3, 1.5); ctx.fill()
+              ctx.fillStyle = C.lineStub
+              ctx.fillRect(CR - 1.2, by2 - 2, 1.2, 7)
+            }
+            y += splitH + 10
+            if (drawing) {
+              ctx.save()
+              ctx.strokeStyle = C.lineStub; ctx.lineWidth = 1; ctx.setLineDash([3, 3])
+              ctx.beginPath(); ctx.moveTo(CX, y + 0.5); ctx.lineTo(CR, y + 0.5); ctx.stroke()
+              ctx.restore()
+            }
+            y += 2
+
+            // 2. 五节点回路实测回放
+            const postNodes = resolvePostCircuit(bill, rulers, lang)
+            drawCanvasCircuit(postNodes, 'post')
 
             // 3. 调试期小注
-            y += 7
+            y += 4
             para(tr(lang, 'aiDebugNote'), T4, C.dim, 16, CW, CX, 0, '0.1px')
 
             // 4. 复盘/继承巨人经验标识
@@ -2544,6 +3090,63 @@ window.__ModuleLoader__.load({
               const mark = c.hit === 'hit' ? '✓ ' : c.hit === 'miss' ? '✗ ' : '? '
               para(`${c.point}：${mark}${c.found || ''}`, T4, c.hit === 'miss' ? C.amber : C.mid, 18)
             })
+          } else if (ev && ev.exec && Array.isArray(ev.exec.nodes)) {
+            // 极简一行顶栏：左「挂账 · AI 洞察」，右「可执行性：x.x 分」（同 11px 字号，仅分数加重着色）
+            const score = Number(ev.exec.score) || 0
+            const sVal = en ? score.toFixed(1) : `${score.toFixed(1)} 分`
+            const sPrefix = `${tr(lang, 'execLbl')}${en ? ': ' : '：'}`
+            const scoreClr = score >= 7.0 ? C.green : (score >= 4.5 ? C.ink : C.red)
+            const fScoreVal = F(11, 600)
+
+            text(tr(lang, 'aiEval'), CX, y, T4, C.dim)
+            ctx.font = fScoreVal
+            setLS('0.1px')
+            const sValW = ctx.measureText(sVal).width
+            text(sVal, CR, y, fScoreVal, scoreClr, 'right', '0.1px')
+            text(sPrefix, CR - sValW, y, T4, C.dim, 'right', '0.1px')
+            y += 18
+
+            const preNodes = ev.exec.nodes.map(n => ({
+              key: n.key,
+              name: tr(lang, EXEC_NODE_TR[n.key] || 'nodeAction'),
+              state: n.state,
+              sub: n.points > 0 ? `+${Number(n.points).toFixed(1)}` : '0.0',
+              defect: n.defect || '',
+            }))
+            drawCanvasCircuit(preNodes, 'pre')
+
+            const defects = preNodes.filter(n => n.state !== 'full' && n.defect)
+            if (defects.length) {
+              y += 2
+              ruleLine(C.lineStub, 10)
+              const tagColW = 36
+              const defMaxW = CW - tagColW
+              const fTag = F(11, 500)
+              const fDef = F(12, 400)
+              defects.forEach(dItem => {
+                text(dItem.name, CX, y + 0.5, fTag, dItem.state === 'break' ? C.red : C.mid, 'left', '0.1px')
+                ctx.font = fDef
+                setLS('0.15px')
+                const dLines = wrapText(ctx, dItem.defect, defMaxW)
+                dLines.forEach((ln, lIdx) => {
+                  text(ln, CX + tagColW, y + lIdx * 18, fDef, dItem.state === 'break' ? C.mid : C.ink, 'left', '0.15px')
+                })
+                y += Math.max(1, dLines.length) * 18 + 5
+              })
+            }
+
+            y += 5
+            para(tr(lang, 'aiDebugNote'), T4, C.dim, 16, CW, CX, 0, '0.1px')
+            drawCanvasBadgeRow(ev, ev.models, true)
+            if (ev.downside && ev.downside.irreversible) {
+              y += 8
+              if (drawing) {
+                ctx.fillStyle = C.red
+                ctx.beginPath(); ctx.arc(CX + 2.5, y + 5.5, 2.5, 0, Math.PI * 2); ctx.fill()
+              }
+              text(tr(lang, 'riskIrreversible'), CX + 10, y, T4, C.red, 'left', '0.1px')
+              y += 14
+            }
           } else {
             text(tr(lang, 'aiEval'), CX, y, T4, C.dim)
             y += 14 + 10
@@ -3543,6 +4146,9 @@ window.__ModuleLoader__.load({
       const [selModelId, setSelModelId] = useState(null)
       const [modelPage, setModelPage] = useState(1)
       const [showAllModels, setShowAllModels] = useState(false)
+      const [selExecNode, setSelExecNode] = useState(null)
+      const [execPage, setExecPage] = useState(1)
+      const [showGateDetail, setShowGateDetail] = useState(false)
       const PAGE_SIZE = 5
 
       const now = Date.now()
@@ -3662,11 +4268,90 @@ window.__ModuleLoader__.load({
         })
         .sort((a, b) => b.count - a.count)
       const modelDenom = Math.max(1, assessedTotal)
-      const visibleModels = showAllModels ? modelRanking : modelRanking.slice(0, 6)
+      const visibleModels = showAllModels ? modelRanking : modelRanking.slice(0, 4)
       const activeModelObj = selModelId ? modelRanking.find(x => x.id === selModelId) || null : null
       const modelTotalPages = activeModelObj ? Math.max(1, Math.ceil(activeModelObj.bills.length / PAGE_SIZE)) : 1
       const safeModelPage = Math.min(modelPage, modelTotalPages)
       const modelSlice = activeModelObj ? activeModelObj.bills.slice((safeModelPage - 1) * PAGE_SIZE, safeModelPage * PAGE_SIZE) : []
+
+      // 2.5 可执行性体检聚合（P2 核心层：五节点完备率 + 三档分数×履约对照）
+      const execNodeAgg = EXEC_NODE_KEYS.map(k => ({
+        key: k,
+        name: tr(lang, EXEC_NODE_TR[k]),
+        ratioSum: 0,
+        count: 0,
+        breakBills: [],
+        halfBills: [],
+      }))
+      const execNodeMap = new Map(execNodeAgg.map(x => [x.key, x]))
+      const execScores = []
+      const execBands = [
+        { key: 'high', label: '7.0–10.0', min: 7.0, max: 10.1, bills: [] },
+        { key: 'mid', label: '5.0–6.9', min: 5.0, max: 7.0, bills: [] },
+        { key: 'low', label: '0.0–4.9', min: 0.0, max: 5.0, bills: [] },
+      ]
+
+      bills.forEach(b => {
+        const ev = b.evaluation || {}
+        const sc = resolvePreExecScore(b)
+        if (sc !== null) {
+          execScores.push(sc)
+          const band = execBands.find(x => sc >= x.min && sc < x.max)
+          if (band) band.bills.push(b)
+        }
+        if (ev.exec && Array.isArray(ev.exec.nodes)) {
+          ev.exec.nodes.forEach(nd => {
+            const agg = execNodeMap.get(nd.key)
+            if (!agg) return
+            agg.count += 1
+            const mx = Number(nd.maxPoints) || 1
+            agg.ratioSum += Math.max(0, Math.min(1, (Number(nd.points) || 0) / mx))
+            if (nd.state === 'break') agg.breakBills.push(b)
+            else if (nd.state === 'half') agg.halfBills.push(b)
+          })
+        } else if (ev.evalStatus === 'valid') {
+          // 历史老单未重跑洞察时，同步估算五节点状态以保持复盘连续性
+          const s = b.stake || {}
+          const moneyM = s.moneyMode || (Number(s.cashPct) > 0 ? 'locked' : (s.cashPct === 0 ? 'none' : 'uncertain'))
+          const timeM = s.timeMode || (Number(s.days) > 0 ? 'locked' : 'uncertain')
+          const otherM = s.otherMode || (String(s.other || '').trim() ? 'locked' : 'uncertain')
+          const c1 = timeM === 'locked' ? 1 : 0
+          const c2 = (moneyM !== 'uncertain' && otherM !== 'uncertain') ? 1 : 0
+          const cl = String(b.claim || '')
+          const l1 = /(因为|原因|推测|由于|一方面|从认知|所以|为了|降低|提高)/.test(cl) ? 1 : 0
+          const l2 = /(教程|资料|目前|稳定|已有|市面|经验|年初|数据)/.test(cl) ? 1 : 0
+          const a2 = /(\d+\s*[-~～至到]\s*\d+|\d+\s*(篇|条|节|个|位|次|单|份)|这一个|这一批|搭建好通道)/.test(cl) ? 1 : 0
+          const v2 = /(≥|<=|不少于|至少|\d+%)/.test(cl) ? 1 : 0
+          const b1 = /(止损|就停|放弃|退回|撤回)/.test(cl) ? 1 : 0
+          const b2 = /(不受.*影响|排除|依赖|群规)/.test(cl) ? 1 : 0
+          const estU = {
+            logic: 0.6 * l1 + 0.4 * l2,
+            action: 0.6 + 0.4 * a2,
+            cost: 0.6 * c1 + 0.4 * c2,
+            verify: 0.6 + 0.4 * v2,
+            boundary: 0.6 * b1 + 0.4 * b2,
+          }
+          EXEC_NODE_KEYS.forEach(k => {
+            const agg = execNodeMap.get(k)
+            const uv = estU[k]
+            agg.count += 1
+            agg.ratioSum += uv
+            if (uv <= 0) agg.breakBills.push(b)
+            else if (uv < 0.99) agg.halfBills.push(b)
+          })
+        }
+      })
+
+      const execAvg = execScores.length
+        ? (execScores.reduce((a, b) => a + b, 0) / execScores.length).toFixed(1)
+        : null
+      const activeExecObj = selExecNode ? execNodeMap.get(selExecNode) || null : null
+      const activeExecBills = activeExecObj
+        ? [...activeExecObj.breakBills, ...activeExecObj.halfBills].sort(byCreatedDesc)
+        : []
+      const execTotalPages = Math.max(1, Math.ceil(activeExecBills.length / PAGE_SIZE))
+      const safeExecPage = Math.min(execPage, execTotalPages)
+      const execSlice = activeExecBills.slice((safeExecPage - 1) * PAGE_SIZE, safeExecPage * PAGE_SIZE)
 
       const cntTxt = n => (en ? String(n) : `${n} 笔`)
       const chevR = h('svg', { width: 12, height: 12, viewBox: '0 0 16 16', fill: 'none', style: { color: 'var(--dim)', flex: 'none' } },
@@ -3792,7 +4477,7 @@ window.__ModuleLoader__.load({
                 h('button', {
                   key: rk, type: 'button',
                   className: 'cb-sort-btn' + (range === rk ? ' on' : ''),
-                  onClick: () => { setRange(rk); setQuadPage(1); setModelPage(1) },
+                  onClick: () => { setRange(rk); setQuadPage(1); setModelPage(1); setExecPage(1) },
                 }, rl)))),
           h('div', { className: 'cb-rv-card' },
             h('div', { className: 'cb-rv-kpis' },
@@ -3822,7 +4507,66 @@ window.__ModuleLoader__.load({
                   ? (en ? `${overCnt} over budget` : `超支 ${overCnt} 笔`)
                   : ''))))),
 
-        // === 第 2 层：方案 D1 单一白卡（左中心生长面积块 + 右 4 行表 + 同框下延翻页） ===
+        // === 第 2 层（P2 新增核心）：可执行性体检（五节点完备率柱图 + 三档分数×履约对照） ===
+        h('section', null,
+          h('div', { className: 'cb-rv-sec' },
+            h('span', { className: 'cb-rv-stitle' }, tr(lang, 'rvExecSec')),
+            h('span', { className: 'cb-rv-shint' }, execAvg !== null
+              ? tr(lang, 'rvExecHint').replace('{s}', execAvg)
+              : tr(lang, 'rvExecEmpty'))),
+          h('div', { className: 'cb-rv-card' },
+            execScores.length
+              ? h(React.Fragment, null,
+                h('div', { className: 'cb-rv-ex-pad' },
+                  h('div', { className: 'cb-rv-ex-sub' }, tr(lang, 'rvExecNodesLbl')),
+                  h('div', { className: 'cb-rv-pillars' }, execNodeAgg.map(nd => {
+                    const pctVal = nd.count ? Math.round((nd.ratioSum / nd.count) * 100) : 0
+                    const brkN = nd.breakBills.length
+                    const halfN = nd.halfBills.length
+                    const col = pctVal >= 80 ? 'var(--green)' : (pctVal < 35 ? 'var(--red)' : (pctVal < 60 ? 'var(--amberInk)' : 'var(--ink)'))
+                    const subStr = brkN > 0
+                      ? tr(lang, 'rvExecBreaks').replace('{n}', String(brkN))
+                      : halfN > 0
+                        ? tr(lang, 'rvExecWeak').replace('{n}', String(halfN))
+                        : tr(lang, 'rvExecFullOk')
+                    const isSel = selExecNode === nd.key
+                    return h('button', {
+                      key: nd.key, type: 'button',
+                      className: 'cb-rv-pil' + (isSel ? ' on' : ''),
+                      onClick: () => { setExecPage(1); setSelExecNode(isSel ? null : nd.key) },
+                    },
+                    h('span', { className: 'cb-rv-pil-pct', style: { color: col } }, `${pctVal}%`),
+                    h('span', { className: 'cb-rv-pil-trk' },
+                      h('span', { className: 'cb-rv-pil-fill', style: { height: `${Math.max(8, pctVal)}%`, background: col } })),
+                    h('span', { className: 'cb-rv-pil-nm' }, nd.name),
+                    h('span', { className: 'cb-rv-pil-st', style: { color: brkN > 0 && pctVal < 35 ? 'var(--red)' : 'var(--mid)' } }, subStr))
+                  }))),
+                h(SmoothDrawer, { open: Boolean(activeExecObj) },
+                  activeExecObj ? renderDrawer(
+                    `${activeExecObj.name} · ${en ? 'Breaks / Half-locked' : '断路与半锁账单'}`,
+                    activeExecBills, execSlice, safeExecPage, execTotalPages, setExecPage,
+                    () => setSelExecNode(null),
+                    onOpenModel ? h('button', { type: 'button', className: 'cb-rv-link primary', onClick: () => onOpenModel('executability-v2') }, tr(lang, 'insightModelSec')) : null,
+                    { isMid: true }) : null),
+                h('div', { className: 'cb-rv-ex-div' }),
+                h('div', { className: 'cb-rv-ex-pad', style: { paddingBottom: '2px' } },
+                  h('div', { className: 'cb-rv-ex-sub', style: { marginBottom: '2px' } }, tr(lang, 'rvExecBandsLbl'))),
+                h('div', { className: 'cb-rv-bands' }, execBands.map(bd => {
+                  const closed = bd.bills.filter(b => b.status === 'settled' || b.status === 'skipped')
+                  const setN = closed.filter(b => b.status === 'settled').length
+                  const skpN = closed.length - setN
+                  const fRate = closed.length ? Math.round((setN / closed.length) * 100) : null
+                  const col = fRate === null ? 'var(--dim)' : (fRate >= 80 ? 'var(--green)' : (fRate < 50 ? 'var(--red)' : 'var(--ink)'))
+                  return h('div', { key: bd.key, className: 'cb-rv-band' },
+                    h('span', { className: 'cb-rv-band-r cb-mono' }, bd.label),
+                    h('span', { className: 'cb-rv-band-f', style: { color: col } },
+                      fRate === null ? tr(lang, 'rvBandNone') : tr(lang, 'rvBandFulfill').replace('{p}', String(fRate))),
+                    h('span', { className: 'cb-rv-band-m' },
+                      `${cntTxt(bd.bills.length)} · ${tr(lang, 'rvBandSkip').replace('{n}', String(skpN))}`))
+                })))
+              : h('div', { className: 'cb-empty', style: { padding: '22px 14px' } }, tr(lang, 'rvExecEmpty')))),
+
+        // === 第 3 层（P3 姿态层）：决策四象限 ===
         h('section', null,
           h('div', { className: 'cb-rv-sec' },
             h('span', { className: 'cb-rv-stitle' }, tr(lang, 'rvQuadSec')),
@@ -3856,11 +4600,11 @@ window.__ModuleLoader__.load({
               h('span', null, en ? `${groups.none.length} bill(s) without AI insight` : `另有 ${groups.none.length} 笔${tr(lang, 'unassessedLbl')}`),
               h('button', { type: 'button', className: 'cb-rv-link', onClick: () => toggleQuad('none') }, en ? 'View' : '查看')) : null)),
 
-        // === 第 3 层：巨人经验命中频次榜（就地手风琴无缝存根下拉 + 极限翻页） ===
+        // === 第 4 层（P4 归档与纪律层）：巨人经验 Top 4 + 识别纪律底部单行折叠条 ===
         h('section', null,
           h('div', { className: 'cb-rv-sec' },
             h('span', { className: 'cb-rv-stitle' }, tr(lang, 'rvModelSec')),
-            h('span', { className: 'cb-rv-shint' }, tr(lang, 'rvModelHint'))),
+            h('span', { className: 'cb-rv-shint' }, modelRanking.length > 4 ? tr(lang, 'rvTop4Hint') : tr(lang, 'rvModelHint'))),
           h('div', { className: 'cb-rv-card' },
             modelRanking.length
               ? h(React.Fragment, null,
@@ -3886,38 +4630,50 @@ window.__ModuleLoader__.load({
                         onOpenModel ? h('button', { type: 'button', className: 'cb-rv-link primary', onClick: () => onOpenModel(activeModelObj.id) }, tr(lang, 'rvViewModel')) : null,
                         { isMid: !isLast, hideHdr: true }) : null))
                 })),
-                modelRanking.length > 6 ? h('div', { className: 'cb-rv-unass' },
+                modelRanking.length > 4 ? h('div', { className: 'cb-rv-unass' },
                   h('span', null, en ? `${modelRanking.length} models triggered` : `共命中 ${modelRanking.length} 条巨人经验`),
                   h('button', { type: 'button', className: 'cb-rv-link', onClick: () => setShowAllModels(v => !v) },
                     showAllModels ? tr(lang, 'collapse') : `${tr(lang, 'rvShowAll')} (${modelRanking.length})`)) : null)
               : h('div', { className: 'cb-empty', style: { padding: '22px 14px' } }, tr(lang, 'rvModelEmpty')))),
 
-        // === 第 4 层：识别硬统计（门禁结论分布，纯代码，不做判断） ===
+        // 识别纪律：默认收拢为底部一行紧凑摘要条，点击可展开 4 格明细
         h('section', null,
-          h('div', { className: 'cb-rv-sec' },
-            h('span', { className: 'cb-rv-stitle' }, tr(lang, 'rvGateSec')),
-            h('span', { className: 'cb-rv-shint' }, tr(lang, 'rvGateHint'))),
-          h('div', { className: 'cb-rv-card' },
-            gateChecks || gateSum.d
-              ? h(React.Fragment, null,
-                h('div', { className: 'cb-rv-kpis' },
-                  h('div', { className: 'cb-rv-kpi' },
-                    h('div', { className: 'cb-rv-kv cb-mono', style: { color: gatePassRate === null ? 'var(--dim)' : 'var(--ink)' } }, gatePassRate === null ? '—' : gatePassRate + '%'),
-                    h('div', { className: 'cb-rv-kl' }, tr(lang, 'rvGatePass'))),
-                  h('div', { className: 'cb-rv-kpi' },
-                    h('div', { className: 'cb-rv-kv cb-mono' }, gateSum.i),
-                    h('div', { className: 'cb-rv-kl' }, tr(lang, 'rvGateIncomplete'))),
-                  h('div', { className: 'cb-rv-kpi' },
-                    h('div', { className: 'cb-rv-kv cb-mono' }, gateSum.o),
-                    h('div', { className: 'cb-rv-kl' }, tr(lang, 'rvGateOut'))),
-                  h('div', { className: 'cb-rv-kpi' },
-                    h('div', { className: 'cb-rv-kv cb-mono', style: { color: gateSum.d ? 'var(--red)' : 'var(--dim)' } }, gateSum.d),
-                    h('div', { className: 'cb-rv-kl' }, tr(lang, 'rvGateAutoDel')))),
-                h('div', { className: 'cb-rv-bar-wrap' },
-                  h('div', { className: 'cb-rv-foot' },
-                    h('span', null, String(tr(lang, 'rvGateTotal')).replace('{n}', String(gateChecks))),
-                    h('span', { className: 'cb-rv-foot-r' }, ''))))
-              : h('div', { className: 'cb-empty', style: { padding: '22px 14px' } }, tr(lang, 'rvGateEmpty')))))
+          h('button', {
+            type: 'button',
+            className: 'cb-rv-gate-bar',
+            onClick: () => setShowGateDetail(v => !v),
+          },
+          h('span', { className: 'cb-rv-gate-l' },
+            h('span', { className: 'cb-rv-gate-t' }, tr(lang, 'rvGateSec')),
+            h('span', { className: 'cb-rv-gate-s' },
+              (gateChecks || gateSum.d)
+                ? (en
+                  ? `Pass ${gatePassRate === null ? '—' : gatePassRate + '%'} · Incomplete ${gateSum.i} · Non-action ${gateSum.o} · Auto-del ${gateSum.d}`
+                  : `通过率 ${gatePassRate === null ? '—' : gatePassRate + '%'} · 残缺 ${gateSum.i} · 非行动 ${gateSum.o} · 自动删 ${gateSum.d}`)
+                : tr(lang, 'rvGateEmpty'))),
+          h('span', { className: 'cb-rv-link' }, showGateDetail ? tr(lang, 'collapse') : tr(lang, 'expand'))),
+          h(SmoothDrawer, { open: showGateDetail },
+            showGateDetail ? h('div', { className: 'cb-rv-card', style: { marginTop: '8px' } },
+              (gateChecks || gateSum.d)
+                ? h(React.Fragment, null,
+                  h('div', { className: 'cb-rv-kpis' },
+                    h('div', { className: 'cb-rv-kpi' },
+                      h('div', { className: 'cb-rv-kv cb-mono', style: { color: gatePassRate === null ? 'var(--dim)' : 'var(--ink)' } }, gatePassRate === null ? '—' : gatePassRate + '%'),
+                      h('div', { className: 'cb-rv-kl' }, tr(lang, 'rvGatePass'))),
+                    h('div', { className: 'cb-rv-kpi' },
+                      h('div', { className: 'cb-rv-kv cb-mono' }, gateSum.i),
+                      h('div', { className: 'cb-rv-kl' }, tr(lang, 'rvGateIncomplete'))),
+                    h('div', { className: 'cb-rv-kpi' },
+                      h('div', { className: 'cb-rv-kv cb-mono' }, gateSum.o),
+                      h('div', { className: 'cb-rv-kl' }, tr(lang, 'rvGateOut'))),
+                    h('div', { className: 'cb-rv-kpi' },
+                      h('div', { className: 'cb-rv-kv cb-mono', style: { color: gateSum.d ? 'var(--red)' : 'var(--dim)' } }, gateSum.d),
+                      h('div', { className: 'cb-rv-kl' }, tr(lang, 'rvGateAutoDel')))),
+                  h('div', { className: 'cb-rv-bar-wrap' },
+                    h('div', { className: 'cb-rv-foot' },
+                      h('span', null, String(tr(lang, 'rvGateTotal')).replace('{n}', String(gateChecks))),
+                      h('span', { className: 'cb-rv-foot-r' }, tr(lang, 'rvGateHint')))))
+                : h('div', { className: 'cb-empty', style: { padding: '18px 14px' } }, tr(lang, 'rvGateEmpty'))) : null)))
     }
 
     /* =========================================================================
@@ -4086,6 +4842,16 @@ window.__ModuleLoader__.load({
         return wrap([
           h('rect', { key: 'm', x: 3, y: 3, width: 8, height: 8, rx: 1.2, stroke: 'currentColor', strokeWidth: 1.4 }),
           h('path', { key: 't', d: 'M14 10L17 4L21 9', stroke: 'currentColor', strokeWidth: 1.5, strokeDasharray: '2 1.5', strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        ])
+      }
+      if (id === 'executability-v2') {
+        return wrap([
+          h('line', { key: 'l1', x1: 6.5, y1: 7, x2: 9.5, y2: 7, stroke: 'currentColor', strokeWidth: 1.5 }),
+          h('line', { key: 'l2', x1: 14.5, y1: 7, x2: 17.5, y2: 7, stroke: 'currentColor', strokeWidth: 1.4, strokeDasharray: '1.5 1.3' }),
+          h('circle', { key: 'c1', cx: 4, cy: 7, r: 2.3, fill: 'currentColor' }),
+          h('circle', { key: 'c2', cx: 12, cy: 7, r: 2.3, stroke: 'currentColor', strokeWidth: 1.4 }),
+          h('circle', { key: 'c2i', cx: 12, cy: 7, r: 0.9, fill: 'currentColor' }),
+          h('circle', { key: 'c3', cx: 20, cy: 7, r: 2.3, stroke: 'currentColor', strokeWidth: 1.3, strokeDasharray: '1.6 1.2' }),
         ])
       }
       if (id === 'speech-act') {
@@ -4323,6 +5089,33 @@ window.__ModuleLoader__.load({
           h('path', { key: 't', d: 'M82 58 L98 28 L112 46 L124 24 L136 58 Z', fill: bg, stroke: c, strokeWidth: 2, strokeLinejoin: 'round' }),
         ])
       }
+      if (id === 'executability-v2') {
+        const xs = [20, 49, 78, 107, 136]
+        return svg([
+          // Top circuit track
+          h('line', { key: 'e1', x1: 28, y1: 28, x2: 41, y2: 28, stroke: 'var(--green)', strokeWidth: 2 }),
+          h('line', { key: 'e2', x1: 57, y1: 28, x2: 70, y2: 28, stroke: 'var(--green)', strokeWidth: 2 }),
+          h('line', { key: 'e3', x1: 86, y1: 28, x2: 99, y2: 28, stroke: 'var(--ink)', strokeWidth: 1.8 }),
+          h('line', { key: 'e4', x1: 115, y1: 28, x2: 128, y2: 28, stroke: 'var(--dim)', strokeWidth: 1.5, strokeDasharray: '3 2.5' }),
+          h('circle', { key: 'n0', cx: xs[0], cy: 28, r: 7.5, fill: 'var(--green)' }),
+          h('circle', { key: 'n0i', cx: xs[0], cy: 28, r: 2.6, fill: 'var(--paper)' }),
+          h('circle', { key: 'n1', cx: xs[1], cy: 28, r: 7.5, fill: 'var(--green)' }),
+          h('circle', { key: 'n1i', cx: xs[1], cy: 28, r: 2.6, fill: 'var(--paper)' }),
+          h('circle', { key: 'n2', cx: xs[2], cy: 28, r: 7.5, fill: 'var(--green)' }),
+          h('circle', { key: 'n2i', cx: xs[2], cy: 28, r: 2.6, fill: 'var(--paper)' }),
+          h('circle', { key: 'n3', cx: xs[3], cy: 28, r: 7.5, fill: 'var(--paper)', stroke: 'var(--ink)', strokeWidth: 1.6, strokeDasharray: '3 2.2' }),
+          h('circle', { key: 'n3i', cx: xs[3], cy: 28, r: 3, fill: 'var(--ink)' }),
+          h('circle', { key: 'n4', cx: xs[4], cy: 28, r: 7.5, fill: 'var(--paper)', stroke: 'var(--amberInk)', strokeWidth: 1.5, strokeDasharray: '3 2.2' }),
+          h('circle', { key: 'n4i', cx: xs[4], cy: 28, r: 2.8, fill: 'var(--amberInk)' }),
+          // Bottom dual bullet rulers
+          h('rect', { key: 'r1t', x: 24, y: 50, width: 108, height: 5, rx: 2.5, fill: 'var(--fill)' }),
+          h('rect', { key: 'r1f', x: 24, y: 50, width: 34, height: 5, rx: 2.5, fill: 'var(--green)' }),
+          h('line', { key: 'r1c', x1: 132, y1: 48, x2: 132, y2: 57, stroke: 'var(--mid)', strokeWidth: 1.6 }),
+          h('rect', { key: 'r2t', x: 24, y: 63, width: 108, height: 5, rx: 2.5, fill: 'var(--fill)' }),
+          h('rect', { key: 'r2f', x: 24, y: 63, width: 52, height: 5, rx: 2.5, fill: 'var(--ink)' }),
+          h('line', { key: 'r2c', x1: 132, y1: 61, x2: 132, y2: 70, stroke: 'var(--mid)', strokeWidth: 1.6 }),
+        ])
+      }
       if (id === 'speech-act') {
         const shift = stateKey === 'moved-goalposts'
         return svg(shift ? [
@@ -4343,8 +5136,9 @@ window.__ModuleLoader__.load({
       ])
     }
 
+    // 轻量离线兜底（单一真相由后端 GET /cognitive-bill-api/models 实时下发 skills/models.json）
     const FALLBACK_MODELS = {
-      version: 4,
+      version: 5,
       groups: [
         { key: 'env', zh: '进环境', en: 'Environment' },
         { key: 'risk', zh: '担风险', en: 'Risk' },
@@ -4354,55 +5148,24 @@ window.__ModuleLoader__.load({
       ],
       base: {
         id: 'decision-quad',
-        zh: {
-          name: '决策四象限', tag: '投入可控 × 结果可预测', source: '弗兰克·奈特《风险、不确定性与利润》(1921) · 边界控制框架',
-          one: '每笔账单常驻底座，用来观察你长期处在稳健区、试错区还是失控区。',
-          lead: '所有行动先落在这张二维底座上：横轴看投入上限有没有锁住，纵轴看结果是否处于已知可预测区间。单看一笔定底线，攒够几十笔就能照出你的真实行动分布。',
-          triggers: ['每一笔进入账单的有效预判都会落位四象限，作为复盘看板的统一主坐标', '投入不可控时无论结果能否预测，都优先触发风险边界警示'],
-          exclusions: ['结果不可预测本身不是坏事：小成本试错往往是最有认知增量的探索区'],
-          posCase: { title: '小成本试错：花 1 天做标准报价清单测试客户响应', desc: '金钱与时间上限清晰，结果强依赖外部客户反应，落在「投入可控 · 结果不可预测」探索象限。' },
-          negCase: { title: '高风险失控：不设改稿上限接非标大单，或交出对外发声权', desc: '代价边界失守且结果不可控，落在「投入不可控 · 结果不可预测」红区。' },
-          aiRule: '每笔有效预判必须结合场景客观判定 inputControllable 与 resultPredictable。',
-        },
-        en: {
-          name: 'Decision Quadrant', tag: 'Capped Input × Predictable Outcome', source: 'Frank Knight (1921) · Boundary Control',
-          one: 'Base coordinate on every bill, mapping steady execution, bounded trials, and uncapped risk.',
-          lead: 'Every valid bill maps onto two axes: whether downside input is truly capped, and whether the outcome falls within a predictable range.',
-          triggers: ['Applied to every valid bill as the primary Review axis', 'Uncapped downside triggers a risk warning regardless of predictability'],
-          exclusions: ['Unpredictable outcomes are not inherently bad—bounded trials drive real learning'],
-          posCase: { title: 'Bounded trial: 1 day on a transparent quote sheet', desc: 'Capped downside with uncertain market response.' },
-          negCase: { title: 'High-risk zone: unlimited revisions or untested public auto-reply', desc: 'Uncapped downside with unpredictable fallout.' },
-          aiRule: 'Judge inputControllable and resultPredictable from real context.',
-        },
+        zh: { name: '决策四象限', tag: '投入可控 × 结果可预测', one: '每笔账单常驻底座，观察稳健区、试错区与失控区分布。', lead: '横轴看投入上限是否锁定，纵轴看结果是否处于可预测区间。' },
+        en: { name: 'Decision Quadrant', tag: 'Capped Input × Predictable Outcome', one: 'Base coordinate on every bill.', lead: 'Maps capped downside against outcome predictability.' },
         states: [
-          { key: 'cc', tone: 'ink', zh: { label: '稳健执行', caption: '投入可控 · 结果可预测：熟手常规动作，重点守住效率与纪律。' }, en: { label: 'Steady', caption: 'Capped input & predictable outcome.' } },
-          { key: 'cu', tone: 'green', zh: { label: '小成本试错', caption: '投入可控 · 结果不可预测：输得起的探索区，最适合检验新认知。' }, en: { label: 'Bounded Trial', caption: 'Capped input & unpredictable outcome.' } },
-          { key: 'uc', tone: 'amber', zh: { label: '边界缺失', caption: '投入不可控 · 结果可预测：事情熟悉但没锁止损，容易拖成黑洞。' }, en: { label: 'Missing Cap', caption: 'Uncapped input & predictable outcome.' } },
-          { key: 'uu', tone: 'red', zh: { label: '高风险失控', caption: '投入不可控 · 结果不可预测：既没退路又没把握，易酿不可逆损失。' }, en: { label: 'High Risk', caption: 'Uncapped input & unpredictable outcome.' } },
+          { key: 'cc', tone: 'ink', zh: { label: '稳健执行', caption: '投入可控 · 结果可预测' }, en: { label: 'Steady', caption: 'Capped & predictable' } },
+          { key: 'cu', tone: 'green', zh: { label: '小成本试错', caption: '投入可控 · 结果不可预测' }, en: { label: 'Bounded Trial', caption: 'Capped & unpredictable' } },
+          { key: 'uc', tone: 'amber', zh: { label: '边界缺失', caption: '投入不可控 · 结果可预测' }, en: { label: 'Missing Cap', caption: 'Uncapped & predictable' } },
+          { key: 'uu', tone: 'red', zh: { label: '高风险失控', caption: '投入不可控 · 结果不可预测' }, en: { label: 'High Risk', caption: 'Uncapped & unpredictable' } },
         ],
       },
-      models: [
-        { id: 'fragility', group: 'risk', tone: 'green', zh: { name: '脆弱与反脆弱', source: '塔勒布《反脆弱》(2012) · 延森不等式', one: '误差一来是受伤暴增，还是下行封死且借波动放大', lead: '看收益函数对波动的弯曲方向：误差越大伤害呈非线性暴增是脆弱，输赢有界是强韧，下行封死且能从试错波动中规模获益才是反脆弱。', triggers: ['同时存在下行封死与无上限规模杠杆博弈'], exclusions: ['「成本低 + 能复用」不等于反脆弱，个人排障与知识库一律归强韧'], posCase: { title: '真反脆弱：可复用到大批客户的透明报价表', desc: '成本封顶，跑通后零边际成本规模复制。' }, negCase: { title: '误判反例：自建 VPN 节点解决个人断连', desc: '收益上限即不再断连，属强韧。' }, aiRule: '严守反脆弱硬门槛，个人效率工具一律归强韧。' }, en: { name: 'Fragile vs Antifragile', source: 'Nassim Taleb (2012)', one: 'Does volatility amplify harm, stay bounded, or unlock scalable upside?', lead: 'Inspect payoff curvature under error and volatility.', triggers: ['Clear asymmetry between capped downside and scalable upside'], exclusions: ['Cheap + reusable personal tools are robust, not antifragile'], posCase: { title: 'Standardized quote sheet for leads', desc: 'Capped downside with scalable reuse.' }, negCase: { title: 'Personal VPN node fix', desc: 'Bounded upside—robust, not antifragile.' }, aiRule: 'Reserve antifragile for capped downside plus scalable upside.' }, states: [{ key: 'antifragile', tone: 'green', zh: { label: '反脆弱', caption: '凸性曲线：下行硬封死且具备规模化无上限上行。' }, en: { label: 'Antifragile', caption: 'Convex payoff with capped downside.' } }, { key: 'robust', tone: 'ink', zh: { label: '强韧', caption: '平直有界：输得起、抗常规波动，收益有天花板。' }, en: { label: 'Robust', caption: 'Bounded payoff.' } }, { key: 'fragile', tone: 'red', zh: { label: '脆弱', caption: '凹性曲线：一旦出错代价非线性放大甚至清零。' }, en: { label: 'Fragile', caption: 'Concave downside explosion.' } }] },
-        { id: 'fat-tail', group: 'risk', tone: 'mid', zh: { name: '薄尾与肥尾', source: '塔勒布《黑天鹅》(2007) · 极值分布', one: '结果锁在均值附近，还是由极少数极端事件决定全局', lead: '区分平均斯坦（薄尾）与极端斯坦（肥尾）——防左肥尾清零，找右肥尾放大。', triggers: ['先查一次致命左尾，再查脱离线性工时的规模右尾'], exclusions: ['单客交付、按小时计费、内部整理均属薄尾'], posCase: { title: '真左肥尾：主号发擦边争议内容', desc: '撞上一次审核阈值即主号清零。' }, negCase: { title: '误判反例：整理部门绩效模板', desc: '产出有明确上限，属薄尾。' }, aiRule: '左尾检查优先于右尾，个人小幅提效一律归薄尾。' }, en: { name: 'Thin vs Fat Tails', source: 'Nassim Taleb (2007)', one: 'Bounded near average, or dominated by rare extremes?', lead: 'Separate thin-tailed linear domains from fat-tailed extremes.', triggers: ['Screen for ruinous left tails first, then scalable right tails'], exclusions: ['Hourly labor and single-client work are thin-tailed'], posCase: { title: 'Borderline bait on main account', desc: 'One strike wipes out equity.' }, negCase: { title: 'Internal KPI template', desc: 'Bounded scope—thin tail.' }, aiRule: 'Screen left tails before right tails.' }, states: [{ key: 'thin', tone: 'ink', zh: { label: '薄尾', caption: '结果集中在可预估区间。' }, en: { label: 'Thin Tail', caption: 'Outcomes cluster near average.' } }, { key: 'right-tail', tone: 'green', zh: { label: '右肥尾', caption: '左侧截断、右侧拖出极长爆发尾巴。' }, en: { label: 'Right Fat Tail', caption: 'Capped downside, open-ended upside.' } }, { key: 'left-tail', tone: 'red', zh: { label: '左肥尾', caption: '平时小赢封顶，左侧藏致命清零风险。' }, en: { label: 'Left Fat Tail', caption: 'Capped gains hiding ruinous tail risk.' } }] },
-        { id: 'one-two-way-door', group: 'risk', tone: 'red', zh: { name: '单向门与双向门', source: '不可逆投资理论（Dixit & Pindyck, 1994）· 贝索斯框架', one: '走错后能不能原路撤回，还是跨过去就没有退路', lead: '行动前先判断可逆性：可逆的双向门快试，不可逆的单向门先锁死最坏代价。', triggers: ['对外发消息、公开发布、签合约、大额资金或交出账号代理权'], exclusions: ['纯本地可随时删除回滚的练习不渲染单向门焦虑'], posCase: { title: '真单向门：让未验证 AI 直接代回飞书消息', desc: '发出去即本人表态，说错无法真正撤回。' }, negCase: { title: '误判反例：本地试用一款新笔记工具', desc: '随时卸载退回旧工具，属双向门。' }, aiRule: '核对是否存在外部不可撤销后果，若忽略隐性消耗直接点明落差。' }, en: { name: 'One-Way vs Two-Way Doors', source: 'Dixit & Pindyck (1994) · Bezos', one: 'Can you walk back out cheaply, or is there no undo button?', lead: 'Check reversibility before acting.', triggers: ['Public speech, client replies, binding contracts, major cash'], exclusions: ['Local reversible trials'], posCase: { title: 'Bot auto-replying on work chat', desc: 'Every message speaks as you irreversibly.' }, negCase: { title: 'Testing a local note app', desc: 'Easy uninstall—two-way door.' }, aiRule: 'Flag irreversible external fallout when hidden cost is marked none.' }, states: [{ key: 'two-way', tone: 'green', zh: { label: '双向门', caption: '可低成本原路退回，适合快试。' }, en: { label: 'Two-Way Door', caption: 'Low-cost reversible trial.' } }, { key: 'one-way', tone: 'red', zh: { label: '单向门', caption: '跨过去没有撤回键，对外信誉/合约受损难复原。' }, en: { label: 'One-Way Door', caption: 'Irreversible external consequence.' } }] },
-        { id: 'opportunity-cost', group: 'cost', tone: 'amber', zh: { name: '机会成本', source: '维塞尔 (1889/1914) · 经济学核心定律', one: '选了这件事，同时悄悄放弃掉的最优替代项是什么', lead: '真实代价不只是账面花掉的钱和时间，还包括被迫放弃的更高优替代事项。', triggers: ['把数天以上连续时间投向低紧迫支线且认为「不花钱=零成本」'], exclusions: ['1–2 小时轻试探不强行说教'], posCase: { title: '关键交付周花 5 天从零折腾完美知识库', desc: '账面无需现金，实际挤占核心交付窗口。' }, negCase: { title: '周末花 1 小时改简历标题', desc: '无明显高优挤压。' }, aiRule: '当大块时间押在支线且自认零成本时，点出被挤占的核心时间窗口。' }, en: { name: 'Opportunity Cost', source: 'Friedrich von Wieser (1889)', one: 'What next-best option are you silently giving up?', lead: 'True cost includes the highest-value alternative displaced.', triggers: ['Multi-day focus on low-urgency tweaks framed as free'], exclusions: ['Quick 1-2 hour tests'], posCase: { title: '5 days tweaking a wiki during launch week', desc: 'Zero cash, high displaced delivery.' }, negCase: { title: '1 hour updating a headline', desc: 'Negligible displacement.' }, aiRule: 'Surface displaced core focus on multi-day side work.' }, states: [{ key: 'hidden-tradeoff', tone: 'amber', zh: { label: '隐性挤占', caption: '不花钱不等于零成本，大块注意力正挤占高优主线。' }, en: { label: 'Hidden Trade-off', caption: 'Scarce attention displacing higher priorities.' } }, { key: 'clean-slot', tone: 'green', zh: { label: '置换清晰', caption: '投入窗口轻且边界明确。' }, en: { label: 'Low Displacement', caption: 'Light bounded slot.' } }] },
-        { id: 'sunk-cost', group: 'cost', tone: 'red', zh: { name: '沉没成本', source: 'Arkes & Blumer (1985) · 塞勒', one: '是在为未来收益买单，还是为过去收不回的投入填坑', lead: '已经花出去的钱和时间拿不回来了，只看从今天起新增一笔值不值。', triggers: ['原话出现「已经投了 X 个月 / 买都买了 / 不甘心」等回望式加码理由'], exclusions: ['无历史套牢投入的首次尝试绝不触发'], posCase: { title: '在不回消息的合作方磨了 2 个月，打算再出钱请吃饭推进', desc: '理由来自前面花太多时间不甘心，而非眼下有新推进信号。' }, negCase: { title: '首次联系新客户发报价', desc: '无历史沉没投入。' }, aiRule: '仅当原文显式提及过去已投入不甘心时，拆开历史沉没与今天新增一笔。' }, en: { name: 'Sunk Cost Fallacy', source: 'Arkes & Blumer (1985)', one: 'Paying for future upside, or throwing effort after past spend?', lead: 'Judge the next step solely on forward payoff.', triggers: ['Citing prior spend or months invested as the reason to continue'], exclusions: ['Fresh first-time actions'], posCase: { title: 'Spending more on a 2-month stalled deal', desc: 'Driven by past spend rather than forward signal.' }, negCase: { title: 'First quote to a new lead', desc: 'No prior sunk cost.' }, aiRule: 'Separate unrecoverable past from today’s fresh stake.' }, states: [{ key: 'sunk-trap', tone: 'red', zh: { label: '沉没加码', caption: '理由混入了「不甘心过去白费」，需独立算今天这一笔值不值。' }, en: { label: 'Sunk-Cost Drag', caption: 'Evaluate today’s stake independently of past spend.' } }] },
-        { id: 'planning-fallacy', group: 'cost', tone: 'amber', zh: { name: '规划谬误', source: '卡尼曼 & 特沃斯基 (1979)', one: '按一切顺利估工期，漏算排障、返工与跨人对齐黑洞', lead: '预估时天然按顺风理想脚本算耗时，系统性忽略排障、修改与他人配合延迟。', triggers: ['含排障、体系搭建、跨人推进或非标改稿，但工期填极短/不确定或无隐性消耗'], exclusions: ['有稳定历史工时基准的熟手常规活不触发'], posCase: { title: '花半天整理绩效方法并在新公司推进落地', desc: '半天只够写文档，跨部门对齐才是真耗口。' }, negCase: { title: '按固定模板出老客户月报', desc: '历史工时稳定。' }, aiRule: '交叉核对行动隐含耗时与所填投入，直指最容易超支的一环。' }, en: { name: 'Planning Fallacy', source: 'Kahneman & Tversky (1979)', one: 'Best-case schedule missing debugging, rework, and alignment drag', lead: 'People systematically underestimate hidden friction and delays.', triggers: ['Debugging, rollouts, or subjective design with short/uncapped time'], exclusions: ['Known repeatable tasks'], posCase: { title: 'Half a day to build & roll out a KPI system', desc: 'Alignment eats weeks beyond drafting.' }, negCase: { title: 'Fixed-template monthly report', desc: 'Known baseline.' }, aiRule: 'Name the hidden step most likely to overrun.' }, states: [{ key: 'overflow', tone: 'amber', zh: { label: '超支黑洞', caption: '排障、返工与跨人对齐常把真实耗时拉长 2–3 倍。' }, en: { label: 'Overrun Trap', caption: 'Hidden friction multiplies actual hours.' } }, { key: 'bounded', tone: 'green', zh: { label: '工期清晰', caption: '动作单一且少外部依赖。' }, en: { label: 'Well-Bounded', caption: 'Low schedule-creep risk.' } }] },
-        { id: 'falsifiability', group: 'verify', tone: 'green', zh: { name: '可证伪性与变量控制', source: '波普尔 (1934) · 密尔五法 (1843)', one: '到期凭什么算错，有没有把两个独立变量混在一单验', lead: '必须说清什么事实算错，且避免把两层独立因果绑在一单里导致归错因。', triggers: ['一句话捆绑两层独立因果，或存在显见替代归因'], exclusions: ['单动作对应单事实时严禁强行硬拆'], posCase: { title: '自建节点学会技能 + 解决模型断连', desc: '节点通了但接口超时仍会断连。' }, negCase: { title: '发透明报价缩短回复时间', desc: '因果单一，不强拆。' }, aiRule: '仅在文本确实混入双变量或显见替代原因时拆解，零模板复读。' }, en: { name: 'Falsifiability & Control', source: 'Popper (1934) · Mill (1843)', one: 'What proves you wrong—and are two causes tangled?', lead: 'Keep predictions disprovable and causes untangled.', triggers: ['Two independent causal steps bundled in one sentence'], exclusions: ['Clean 1-to-1 claims'], posCase: { title: 'Hosting a node AND curing LLM drops', desc: 'Timeouts can still break sessions.' }, negCase: { title: 'Quote sheet to cut reply time', desc: 'Clean single claim.' }, aiRule: 'Split variables only when genuinely tangled.' }, states: [{ key: 'bundled', tone: 'amber', zh: { label: '多因捆绑', caption: '一句话混了两个独立因果，到期易归错因。' }, en: { label: 'Tangled Causes', caption: 'Two independent claims bundled together.' } }, { key: 'clean', tone: 'green', zh: { label: '单因可验', caption: '单一动作直指可观察现实事实。' }, en: { label: 'Clean Test', caption: 'Single variable, clear observable fact.' } }] },
-        { id: 'goodhart', group: 'verify', tone: 'amber', zh: { name: '古德哈特定律', source: '查尔斯·古德哈特 (1975)', one: '警惕把文档齐、分类细等过程指标当成真实结果', lead: '当衡量指标变成目标本身时，它就不再是好指标。', triggers: ['把整理进度、分类层级、存够条数、表面客气当验收目标'], exclusions: ['直接锚定成交、故障率、检索耗时等终局事实不触发'], posCase: { title: '建四层分类知识库并投喂全部信息流', desc: '容易把存够条数当完成，却没验用时能否捞出来。' }, negCase: { title: '实测 30 秒内找到半年前资料', desc: '直击真实使用效用。' }, aiRule: '目标停留在中间产物时，点出它与终局效果的落差。' }, en: { name: "Goodhart's Law", source: 'Charles Goodhart (1975)', one: 'Beware mistaking neat process artifacts for real outcomes', lead: 'When a measure becomes a target, it ceases to be a good measure.', triggers: ['Tracking folder neatness, item counts, or polite replies as success'], exclusions: ['End-outcome metrics'], posCase: { title: '4-tier wiki with all notes fed in', desc: 'Count rises without proving fast retrieval.' }, negCase: { title: 'Finding a 6-month note in 30s', desc: 'Tests real utility.' }, aiRule: 'Point out the gap between intermediate proxy and end result.' }, states: [{ key: 'proxy', tone: 'amber', zh: { label: '虚指标', caption: '瞄准好看的中间产物，偏离真正想解决的结果。' }, en: { label: 'Proxy Metric', caption: 'Optimizing a tidy proxy over real utility.' } }, { key: 'aligned', tone: 'green', zh: { label: '对齐终局', caption: '验收标准直指最终效用。' }, en: { label: 'Outcome Aligned', caption: 'Anchored in real utility.' } }] },
-        { id: 'control-dichotomy', group: 'verify', tone: 'ink', zh: { name: '控制二分法', source: '爱比克泰德《手册》· 斯多葛学派', one: '拆清自己可控的动作，和完全取决于他人反应的不可控结果', lead: '分清掌握在自己手里的动作，和取决于他人配合、情绪与平台规则的结果。', triggers: ['社交、销售、职场推进中把他人配合写成自己动作的必然结果'], exclusions: ['纯个人单机执行任务不触发'], posCase: { title: '整理完绩效方案在新公司顺利推下去', desc: '整理在你手里，老板与业务配不配合不在你手里。' }, negCase: { title: '连续 7 天晨跑 3 公里', desc: '纯个人执行。' }, aiRule: '拆清可控动作边界与外部他人依赖点。' }, en: { name: 'Dichotomy of Control', source: 'Epictetus (Stoic Philosophy)', one: 'Separate your controllable action from others’ reactions', lead: 'Split what is up to you from what depends on other people.', triggers: ['Social or workplace claims assuming others’ buy-in'], exclusions: ['Solo execution tasks'], posCase: { title: 'Drafting and rolling out a KPI plan', desc: 'Drafting is yours; buy-in is not.' }, negCase: { title: 'Running 3 km daily', desc: 'Purely self-controlled.' }, aiRule: 'Separate controllable effort from external gates.' }, states: [{ key: 'ext-dep', tone: 'ink', zh: { label: '依赖他人', caption: '动作在自己手里，但结果关键阀门握在他人手中。' }, en: { label: 'External Gate', caption: 'Key outcome gate rests with others.' } }] },
-        { id: 'pre-mortem', group: 'bias', tone: 'amber', zh: { name: '事前验尸', source: '加里·克莱因 (2007) · 前瞻性后见之明', one: '假设到期这笔单已失败，倒推最可能断在哪个前提', lead: '假设到期那天已经判了失败，倒推最可能卡死在哪个具体环节。', triggers: ['高自信许诺、大比例量化预期（如蒸馏 60%）或宏大改造'], exclusions: ['已写清失败边界的克制小切口实验不触发'], posCase: { title: '用新 Agent 蒸馏 60% 日常工作', desc: '假设 7 天后失败，最可能死在核对返工比自己回更耗时。' }, negCase: { title: '拿 3 条低敏消息试跑 1 天', desc: '切口已足够克制。' }, aiRule: '遇到高自信或宏大许诺时，平实倒推最可能断裂的具体前提。' }, en: { name: 'Pre-mortem', source: 'Gary Klein (2007)', one: 'Assume failure at deadline and trace the likely breaking point', lead: 'Work backward from hypothetical failure to spot hidden weak links.', triggers: ['Bold promises or sweeping percentage claims'], exclusions: ['Tightly scoped small trials'], posCase: { title: 'Distill 60% of work via a new agent', desc: 'Likely breaks on verification overhead.' }, negCase: { title: 'Test 3 low-stakes messages for 1 day', desc: 'Already tightly scoped.' }, aiRule: 'Name the single assumption most likely to break by deadline.' }, states: [{ key: 'blindspot', tone: 'amber', zh: { label: '隐含断点', caption: '高自信叙事下藏着关键断点，假设已败更容易看清前提。' }, en: { label: 'Key Blindspot', caption: 'Working backward from failure reveals weak links.' } }] },
-        { id: 'second-order', group: 'bias', tone: 'mid', zh: { name: '二阶效应', source: '巴斯夏 (1850) · 霍华德·马克斯', one: '不止看第一步直接反应，多问一步对方会怎么反向出招', lead: '客户、同行与平台不是静止靶子，拿到你的动作后会反向调整策略。', triggers: ['面向外部博弈对手的透明报价、降价、公开对比或规则套利'], exclusions: ['纯个人闭环任务无外部对手盘，绝不触发'], posCase: { title: '给客户发全市透明报价清单', desc: '一阶拉信任，二阶可能被拿去最低价同行处压价。' }, negCase: { title: '在家搭本地工具', desc: '无外部博弈方。' }, aiRule: '存在明确外部博弈方时，补一句对方最可能的反向动作。' }, en: { name: 'Second-Order Effects', source: 'Bastiat (1850) · Howard Marks', one: 'How will the other side respond after your first move?', lead: 'Counterparties adapt—think one step past the immediate effect.', triggers: ['Quotes, price moves, public comparisons, or rule arbitrage'], exclusions: ['Solo local work'], posCase: { title: 'Transparent citywide quote sheet', desc: 'May be used to squeeze a cheaper competitor.' }, negCase: { title: 'Local utility setup', desc: 'No reactive counterparty.' }, aiRule: 'Note the most plausible counter-move when a counterparty exists.' }, states: [{ key: 'rebound', tone: 'mid', zh: { label: '二阶反噬', caption: '对手盘不是静止靶子，动作落地后可能触发反向策略。' }, en: { label: 'Counter-Move', caption: 'Counterparties may adapt against your move.' } }] },
-        { id: 'incentives', group: 'bias', stages: ['pre'], tone: 'red', zh: { name: '激励与委托代理', source: 'Jensen & Meckling (1976) · Skin in the Game', one: '看给你建议或合作的人，做错时他自己要不要承担代价', lead: '若做成他分红、做砸全由你兜底，行动前必须看清双方代价是否对齐。', triggers: ['外包委托、付费咨询/买课、合作分成或采纳利益相关方建议'], exclusions: ['完全由自己独立操作的账单不触发'], posCase: { title: '交固定服务费外包承诺包起量的代运营', desc: '对方稳拿服务费，起不起量风险全在你身上。' }, negCase: { title: '自己重新规划家庭每周采购清单', desc: '无第三方代理关系。' }, aiRule: '涉及第三方代办或建议采纳时，点明对方是否分担做错代价。' }, en: { name: 'Incentives & Skin in the Game', source: 'Jensen & Meckling (1976) · Taleb', one: 'Does the advisor or partner share the downside if wrong?', lead: 'Check whether the person advising or executing bears any failure cost.', triggers: ['Outsourcing, paid advice, agencies, or interested recommendations'], exclusions: ['Solo actions'], posCase: { title: 'Flat retainer agency promising viral growth', desc: 'They keep fees while you bear all failure risk.' }, negCase: { title: 'Reorganizing weekly household groceries', desc: 'No third-party agent.' }, aiRule: 'Highlight downside misalignment when relying on third parties.' }, states: [{ key: 'misaligned', tone: 'red', zh: { label: '激励错位', caption: '对方收益与你的风险未绑定，做错代价主要由你独自承担。' }, en: { label: 'Misaligned', caption: 'You absorb the downside while they keep upfront fees.' } }] },
-        { id: 'bayesian-updating', group: 'learn', stages: ['post'], tone: 'green', zh: { name: '贝叶斯更新', source: '托马斯·贝叶斯 (1763) · 概率论与理性信念修正法则', one: '拿到现实新证据后，诚实改写旧判断的概率，而不是为旧想法找借口', lead: '理性的标志不是从不看错，而是现实证据一出现，就按证据力度更新自己对世界的心智模型。', triggers: ['结账时现实反馈明显支持或推翻了当初预判，带来了清晰的认知修正'], exclusions: ['挂账事前不触发'], posCase: { title: '3 次游泳未缓肩痛却显著改善深睡，果断放弃办年卡并更新为助眠工具', desc: '用现实新证据诚实修正旧判断。' }, negCase: { title: '连投 10 份简历无面试却以理顺思路自判成功', desc: '用副产品遮蔽相反证据，未更新旧判断。' }, aiRule: '结账复盘阶段触发，区分认知更新与固守旧判。' }, en: { name: 'Bayesian Updating', source: 'Thomas Bayes (1763)', one: 'Revise prior beliefs in proportion to real new evidence.', lead: 'Update your mental model cleanly as soon as reality provides new evidence.', triggers: ['Settlement evidence clearly confirms or overturns the prior claim'], exclusions: ['Pre-action stage'], posCase: { title: '3 evening swims improved sleep but not shoulder pain—updated use case', desc: 'Clean revision from real evidence.' }, negCase: { title: '10 resumes yielded 1 interview yet marked a win for clarity', desc: 'Goalposts shifted instead of updating.' }, aiRule: 'Post-settlement only: tag updated vs anchored.' }, states: [{ key: 'updated', tone: 'green', zh: { label: '认知更新', caption: '直面现实新证据，诚实修正了旧判断。' }, en: { label: 'Belief Updated', caption: 'Honest revision from real evidence.' } }, { key: 'anchored', tone: 'amber', zh: { label: '固守旧判', caption: '面对相反证据仍换口径维持原判。' }, en: { label: 'Prior Anchored', caption: 'Goalposts shifted despite contrary evidence.' } }] },
-        { id: 'path-dependence', group: 'risk', stages: ['pre', 'post'], tone: 'amber', zh: { name: '路径依赖', source: '保罗·戴维 (1985) · 布莱恩·阿瑟 (1989)', one: '早期的一次选择是否会锁死后续的可选空间', lead: '早期绑定封闭生态、长期合约或赛道后，切换路线的成本会随时间滚雪球放大。', triggers: ['涉及长期生态绑定或高迁出成本的选型'], exclusions: ['随时可导出或退出的开放工具不触发'], posCase: { title: '把五年历史记录迁入不支持导出的封闭软件', desc: '后期迁出成本极高。' }, negCase: { title: '周末试用本地纯文本编辑器', desc: '零切换成本。' }, aiRule: '涉及长期锁定与高迁出成本时触发。' }, en: { name: 'Path Dependence', source: 'Paul David (1985) · W. Brian Arthur (1989)', one: 'Does an early choice lock out better options later?', lead: 'Early commitments compound switching costs over time.', triggers: ['High-switching-cost lock-in'], exclusions: ['Open portable trials'], posCase: { title: 'Moving 5 years of records into a closed tool', desc: 'Costly to escape later.' }, negCase: { title: 'Trying a local Markdown editor', desc: 'Zero lock-in.' }, aiRule: 'Trigger on lasting switching costs.' }, states: [{ key: 'locked-in', tone: 'amber', zh: { label: '路径锁死', caption: '后续切换成本会随时间放大。' }, en: { label: 'Locked In', caption: 'Switching costs compound over time.' } }, { key: 'flexible', tone: 'green', zh: { label: '路线灵活', caption: '退路保持开放，随时可切换。' }, en: { label: 'Flexible', caption: 'Exit paths stay open.' } }] },
-        { id: 'learning-curve', group: 'learn', stages: ['post'], tone: 'green', zh: { name: '学习曲线', source: '西奥多·赖特 (1936) · 经验曲线定律', one: '累计做得越多，单位时间与精力成本是否真的在下降', lead: '区分沉淀出可复用能力的经验复利，和下回仍需从头硬扛的原地重复。', triggers: ['结账后沉淀出可复用流程、脚本、模板或肌肉记忆'], exclusions: ['挂账事前或纯一次性消费不触发'], posCase: { title: '把每月手工核对做成自动模板，后续只需 5 分钟', desc: '单位成本大幅下降。' }, negCase: { title: '通宵手工复制粘贴未留模板', desc: '下次仍需同样耗时。' }, aiRule: '结账复盘阶段区分经验复利与原地重复。' }, en: { name: 'Learning Curve', source: 'Theodore Wright (1936)', one: 'Does unit effort truly drop as you repeat this action?', lead: 'Separates compounding leverage from one-off brute force.', triggers: ['Reusable skill or tooling lowers future unit cost'], exclusions: ['Pre-action or one-off purchases'], posCase: { title: 'Automated monthly check cutting 3 hours to 5 minutes', desc: 'Unit effort drops steeply.' }, negCase: { title: 'Manual all-nighter with nothing saved', desc: 'Future effort stays flat.' }, aiRule: 'Post-settlement: tag compounding vs flat.' }, states: [{ key: 'compounding', tone: 'green', zh: { label: '经验复利', caption: '沉淀出可复用能力或基建，下次单位成本明显下降。' }, en: { label: 'Compounding', caption: 'Reusable leverage lowers future unit cost.' } }, { key: 'flat', tone: 'mid', zh: { label: '原地重复', caption: '单次硬扛完成，未降低下次同类耗时。' }, en: { label: 'Flat Effort', caption: 'No reduction in future unit effort.' } }] },
-        { id: 'base-rate', group: 'env', stages: ['pre'], tone: 'amber', zh: { name: '基准率忽略', source: '卡尼曼 & 特沃斯基 (1973)', one: '只盯着自己这单的内部故事，忽略同类事情在现实里的历史成功率', lead: '做预判时别跳过同类历史成功率这一外部视角。', triggers: ['低成功率领域给出极高预期'], exclusions: ['已有个人历史基准的常规事'], posCase: { title: '零粉丝首篇长文预期一周带来 20 个付费咨询', desc: '忽略冷启动基准率。' }, negCase: { title: '按历史转化率定测试目标', desc: '锚定外部视角。' }, aiRule: '挂账事前忽略同类成功率基准时触发。' }, en: { name: 'Base Rate Neglect', source: 'Kahneman & Tversky (1973)', one: 'Ignoring historical odds in favor of your inside story.', lead: 'Check the outside view before locking expectations.', triggers: ['High confidence in low-base-rate arenas'], exclusions: ['Routine tasks with personal data'], posCase: { title: 'Expecting 20 paid leads from first cold post', desc: 'Ignores base rates.' }, negCase: { title: 'Using past conversion rate to set target', desc: 'Outside view.' }, aiRule: 'Trigger pre-action when base rates are ignored.' }, states: [{ key: 'ignored', tone: 'amber', zh: { label: '忽略基准', caption: '偏重自身内部叙事，未用同类现实成功率校准预期。' }, en: { label: 'Base Ignored', caption: 'Leans on inside story over base rates.' } }] },
-        { id: 'naval-leverage', group: 'cost', stages: ['pre', 'post'], tone: 'green', zh: { name: '纳瓦尔杠杆', source: '纳瓦尔·拉维坎特 (2018)', one: '看投入与产出是否脱钩：线性换工时，还是借代码/媒体实现零边际复制', lead: '区分线性工时交换与无需许可的零边际复制杠杆。', triggers: ['把人工交付沉淀为可复用代码、工具或公开内容'], exclusions: ['普通日常琐事不触发'], posCase: { title: '把报价流程做成公开网页工具复用', desc: '产出与工时脱钩。' }, negCase: { title: '纯手工排版私活做完清零', desc: '线性换时。' }, aiRule: '涉及线性工时 vs 零边际复制放大时触发。' }, en: { name: 'Naval Leverage', source: 'Naval Ravikant (2018)', one: 'Whether output decouples from hours via code/media.', lead: 'Separates linear time trades from permissionless leverage.', triggers: ['Turning manual work into reusable code or media'], exclusions: ['Routine errands'], posCase: { title: 'Turning recurring manual work into a script', desc: 'Zero marginal replication.' }, negCase: { title: 'One-off manual formatting', desc: 'Linear time.' }, aiRule: 'Trigger when linear vs permissionless leverage is salient.' }, states: [{ key: 'permissionless', tone: 'green', zh: { label: '无许可杠杆', caption: '借代码、媒体或可复用系统让产出与工时脱钩。' }, en: { label: 'Code/Media', caption: 'Output decouples from hours.' } }, { key: 'linear', tone: 'mid', zh: { label: '线性换时', caption: '产出直接绑定单次工时。' }, en: { label: 'Linear Time', caption: 'Output coupled to hours spent.' } }] },
-        { id: 'outcome-bias', group: 'learn', stages: ['post'], tone: 'amber', zh: { name: '结果偏误', source: 'Baron & Hershey (1988) · 安妮·杜克 (2018)', one: '结账时把单次运气当成决策水平：好结果掩盖烂决策，或坏运气否定好方法', lead: '把决策过程质量与单次结果运气拆开看。', triggers: ['靠运气蒙对却归功于眼光，或因意外否定好纪律'], exclusions: ['挂账事前不触发'], posCase: { title: '未做尽调跟风赚钱自评眼光精准', desc: '以成败论。' }, negCase: { title: '严格小预算测试未成仍保留方法换标的', desc: '区分运气。' }, aiRule: '结账复盘区分以成败论与区分运气。' }, en: { name: 'Outcome Bias', source: 'Baron & Hershey (1988) · Annie Duke', one: 'Equating single-run luck with decision quality.', lead: 'Separate decision quality from luck at settlement.', triggers: ['Crediting lucky windfalls to skill'], exclusions: ['Pre-action stage'], posCase: { title: 'Lucky unresearched bet rated as skill', desc: 'Resulting.' }, negCase: { title: 'Kept sound process after a capped miss', desc: 'Luck split.' }, aiRule: 'Post-settlement: tag resulting vs separated.' }, states: [{ key: 'resulting', tone: 'amber', zh: { label: '以成败论', caption: '把单次运气直接等同于决策质量。' }, en: { label: 'Resulting', caption: 'Equates single outcome with decision quality.' } }, { key: 'separated', tone: 'green', zh: { label: '区分运气', caption: '把决策质量与单次运气拆开看。' }, en: { label: 'Luck Split', caption: 'Separates process quality from luck.' } }] },
-        { id: 'map-territory', group: 'other', stages: ['pre', 'post'], tone: 'amber', zh: { name: '地图不是疆域', source: '阿尔弗雷德·柯日布斯基 (1931)', one: '别把语言里的逻辑自洽、计划书或他人评价，当成真实世界本身', lead: '地图与疆域撞车时，该改的是地图而不是抱怨现实。', triggers: ['靠纸面自洽断言现实成立，或事后怪市场不懂'], exclusions: ['已直面一线真实反馈的实验不触发'], posCase: { title: '闭门写 30 页计划书未访谈真实买家，无人问津怪市场', desc: '以图代境。' }, negCase: { title: '发极简原型收冷淡反馈后立刻砍功能', desc: '以境校图。' }, aiRule: '把纸面推演当现实或护着旧理论否定一线反馈时触发。' }, en: { name: 'Map vs. Territory', source: 'Alfred Korzybski (1931)', one: 'Never mistake a coherent plan for reality itself.', lead: 'When map and reality collide, update the map.', triggers: ['Paper logic substituted for real feedback'], exclusions: ['Direct real-world trials'], posCase: { title: '30-page plan without talking to buyers', desc: 'Map trap.' }, negCase: { title: 'Cut features after 5 cold user replies', desc: 'Territory check.' }, aiRule: 'Trigger when verbal coherence substitutes for reality.' }, states: [{ key: 'map-trap', tone: 'amber', zh: { label: '以图代境', caption: '把纸面逻辑当成现实本身，或拿旧地图否定真实反馈。' }, en: { label: 'Map Trap', caption: 'Mistakes verbal coherence for reality.' } }] },
-        { id: 'speech-act', group: 'other', stages: ['pre', 'post'], tone: 'amber', zh: { name: '言语行为', source: 'J.L. 奥斯汀 (1962) · 概念偷换与移动球门', one: '拆穿两种语言伪装：事前把表态当行动，事后靠偷换定义移动球门', lead: '语言立下契约，事前防宣誓代行，事后防改口自判成功。', triggers: ['事前停留在立 flag，或事后偷换原定标准自判成功'], exclusions: ['动作具体且前后标准一致不触发'], posCase: { title: '预判卖 10 份只卖 1 份却自评收获思考算对了', desc: '移动球门。' }, negCase: { title: '未达 10 份干脆判错并记录定价问题', desc: '契约一致。' }, aiRule: '事前标表态代行，事后标移动球门。' }, en: { name: 'Speech Act & Goalposts', source: 'J.L. Austin (1962)', one: 'Mistaking vows for action or shifting definitions after a miss.', lead: 'Keep verbal contracts concrete before and honest after.', triggers: ['Vague vows pre-action or redefined success post-action'], exclusions: ['Concrete consistent criteria'], posCase: { title: 'Predicted 10 sales, got 1, claimed win for clarity', desc: 'Moved goalposts.' }, negCase: { title: 'Missed 10 sales, marked miss honestly', desc: 'Consistent contract.' }, aiRule: 'Pre: vow-as-action; post: moved-goalposts.' }, states: [{ key: 'vow-as-action', tone: 'amber', zh: { label: '表态代行', caption: '把宣誓或立 flag 当成了真实行动。' }, en: { label: 'Vow as Act', caption: 'Treats declarations as execution.' } }, { key: 'moved-goalposts', tone: 'amber', zh: { label: '移动球门', caption: '事后偷换原定标准把未达标改口成成功。' }, en: { label: 'Goalpost Shift', caption: 'Redefines success to mask a miss.' } }] },
+      insightModels: [
+        {
+          id: 'executability-v2', engineType: 'insight', active: true, tone: 'green', stages: ['pre', 'post'],
+          zh: { name: '可执行性传导模型', tag: '0.0–10.0 情境非对称加权 · 当前启用', one: '按「依据→动作→代价→判据→边界」测量可启动性与规格完备度。', lead: '重启 DSH 连接后台接口后可加载完整五维双槽与四象限权重矩阵。' },
+          en: { name: 'Executability Circuit Model', tag: '0.0–10.0 Context-Weighted · Active', one: 'Measures action readiness across 5 causal nodes.', lead: 'Connect backend API to load the full weight matrix.' },
+          states: [{ key: 'circuit', tone: 'green', zh: { label: '五节点传导回路', caption: '挂账显影断路与加分，结账核销耗时/现金游标尺。' }, en: { label: '5-Node Circuit', caption: 'Maps readiness pre-action and reconciles post-action.' } }],
+        },
       ],
+      models: [],
     }
     let liveModelsCatalog = FALLBACK_MODELS
 
@@ -4442,9 +5205,11 @@ window.__ModuleLoader__.load({
       const en = lang === 'en'
       const groups = catalog.groups || []
       const bases = Array.isArray(catalog.bases) && catalog.bases.length ? catalog.bases : (catalog.base ? [catalog.base] : [])
+      const insightModels = Array.isArray(catalog.insightModels) ? catalog.insightModels : []
       const models = catalog.models || []
       const totalCnt = bases.length + models.length
-      const groupsToShow = activeGroup === 'all' ? groups : groups.filter(g => g.key === activeGroup)
+      const isInsightTab = activeGroup === 'insight'
+      const groupsToShow = isInsightTab ? [] : (activeGroup === 'all' ? groups : groups.filter(g => g.key === activeGroup))
       const chev = h('svg', { width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', style: { color: 'var(--dim)' } },
         h('path', { d: 'M6 3.5L10.5 8L6 12.5', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' }))
 
@@ -4455,6 +5220,11 @@ window.__ModuleLoader__.load({
             className: 'cb-mdl-pill' + (activeGroup === 'all' ? ' on' : ''),
             onClick: () => onGroupChange('all'),
           }, `${tr(lang, 'modelsAll')} ${totalCnt}`),
+          insightModels.length ? h('button', {
+            type: 'button',
+            className: 'cb-mdl-pill' + (isInsightTab ? ' on' : ''),
+            onClick: () => onGroupChange('insight'),
+          }, `${tr(lang, 'insightModelSec')} ${insightModels.length}`) : null,
           groups.map(g => {
             const cnt = models.filter(m => matchStageGroup(m, g.key)).length
             return h('button', {
@@ -4464,6 +5234,30 @@ window.__ModuleLoader__.load({
               onClick: () => onGroupChange(g.key),
             }, `${en ? g.en : g.zh} ${cnt}`)
           })),
+
+        (isInsightTab || activeGroup === 'all') && insightModels.length ? h(React.Fragment, null,
+          h('div', { className: 'cb-mdl-sec' },
+            h('span', null, tr(lang, 'insightModelSec')),
+            h('span', null, tr(lang, 'insightEngineTag'))),
+          insightModels.map((imItem, imIdx) => {
+            const imText = imItem && (imItem[lang] || imItem.zh)
+            if (!imText) return null
+            const st0 = (imItem.states && imItem.states[0]) || {}
+            return h('button', {
+              key: imItem.id,
+              type: 'button',
+              className: 'cb-mdl-base',
+              style: imIdx < insightModels.length - 1 ? { marginBottom: '10px' } : undefined,
+              onClick: () => onOpenModel(imItem.id),
+            },
+              h('div', { className: 'cb-mdl-base-ico', style: { color: 'var(--green)' } },
+                h(ModelGlyph, { id: imItem.id, stateKey: st0.key || 'circuit', tone: 'green' })),
+              h('div', { className: 'cb-mdl-base-main' },
+                h('div', { className: 'cb-mdl-base-top' },
+                  h('span', { className: 'cb-mdl-base-name' }, imText.name),
+                  imText.tag ? h('span', { className: 'cb-mdl-base-tag', style: { background: 'var(--greenBg)', color: 'var(--green)' } }, imText.tag) : null),
+                h('div', { className: 'cb-mdl-base-desc' }, imText.one)))
+          })) : null,
 
         activeGroup === 'all' && bases.length ? h(React.Fragment, null,
           h('div', { className: 'cb-mdl-sec' },
@@ -4520,9 +5314,12 @@ window.__ModuleLoader__.load({
     function ModelDetailScreen({ catalog, modelId, bills, lang, backLabel, onBack, onOpenBill }) {
       const en = lang === 'en'
       const bases = Array.isArray(catalog.bases) && catalog.bases.length ? catalog.bases : (catalog.base ? [catalog.base] : [])
-      const baseHit = bases.find(b => b && b.id === modelId) || null
+      const insightList = Array.isArray(catalog.insightModels) ? catalog.insightModels : []
+      const insightHit = insightList.find(m => m && m.id === modelId) || null
+      const isInsight = Boolean(insightHit)
+      const baseHit = !isInsight ? (bases.find(b => b && b.id === modelId) || null) : null
       const isBase = Boolean(baseHit)
-      const item = baseHit || (catalog.models || []).find(m => m.id === modelId)
+      const item = insightHit || baseHit || (catalog.models || []).find(m => m.id === modelId)
       const [stIdx, setStIdx] = useState(0)
       const [showRule, setShowRule] = useState(false)
 
@@ -4534,11 +5331,13 @@ window.__ModuleLoader__.load({
       const st = states[stIdx] || states[0] || { key: '', tone: item.tone || 'ink', zh: { label: txt.name, caption: '' }, en: { label: txt.name, caption: '' } }
       const stTxt = st[lang] || st.zh || {}
       const grp = (catalog.groups || []).find(g => g.key === item.group)
-      const grpLabel = isBase
-        ? tr(lang, 'baseModelSec')
-        : (grp ? (en ? grp.en : grp.zh) : '')
+      const grpLabel = isInsight
+        ? tr(lang, 'insightModelSec')
+        : isBase
+          ? tr(lang, 'baseModelSec')
+          : (grp ? (en ? grp.en : grp.zh) : '')
       const stgs = Array.isArray(item.stages) ? item.stages : []
-      const stageBadge = isBase
+      const stageBadge = (isBase || isInsight)
         ? tr(lang, 'stageBothShort')
         : (stgs.includes('pre') && stgs.includes('post')
           ? tr(lang, 'stageBothShort')
@@ -4547,7 +5346,7 @@ window.__ModuleLoader__.load({
             : stgs.includes('pre')
               ? tr(lang, 'stagePreShort')
               : '')
-      const matched = billsForModel(bills, item.id).slice(0, 12)
+      const matched = isInsight ? [] : billsForModel(bills, item.id).slice(0, 12)
 
       const hitStateOf = b => {
         const rc = b.reconcile || {}
@@ -4614,12 +5413,55 @@ window.__ModuleLoader__.load({
               h('h1', { className: 'cb-mdl-title' }, txt.name),
               h('p', { className: 'cb-mdl-lead' }, txt.lead)),
 
+            isInsight && txt.formula ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+              h('div', { className: 'cb-mdl-bk' }, tr(lang, 'imFormulaSec')),
+              h('div', { className: 'cb-im-formula cb-mono' }, txt.formula)) : null,
+
+            isInsight && Array.isArray(txt.dimensions) && txt.dimensions.length ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+              h('div', { className: 'cb-mdl-bk' }, tr(lang, 'imDimSec')),
+              h('div', { className: 'cb-im-dims' },
+                txt.dimensions.map(dm => h('div', { key: dm.key, className: 'cb-im-drow' },
+                  h('div', { className: 'cb-im-dtop' },
+                    h('span', { className: 'cb-im-dname' },
+                      dm.name,
+                      h('span', { className: 'cb-im-drole', style: { color: dm.roleTone === 'green' ? 'var(--green)' : 'var(--mid)' } }, dm.role)),
+                    h('span', { className: 'cb-im-dsrc' + (dm.sourceTone === 'green' ? ' code' : '') }, dm.source)),
+                  h('div', { className: 'cb-im-dstruct' }, dm.struct),
+                  h('div', { className: 'cb-im-slots' },
+                    h('div', { className: 'cb-im-slot' },
+                      h('div', { className: 'cb-im-st' }, dm.slot1Title),
+                      h('div', { className: 'cb-im-sd' }, dm.slot1Desc)),
+                    h('div', { className: 'cb-im-slot' },
+                      h('div', { className: 'cb-im-st' }, dm.slot2Title),
+                      h('div', { className: 'cb-im-sd' }, dm.slot2Desc))))))) : null,
+
+            isInsight && Array.isArray(txt.quadrantWeights) && txt.quadrantWeights.length ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+              h('div', { className: 'cb-mdl-bk' }, tr(lang, 'imQuadSec')),
+              h('div', { className: 'cb-im-qwrap' },
+                h('table', { className: 'cb-im-qtbl' },
+                  h('thead', null,
+                    h('tr', null,
+                      h('th', null, tr(lang, 'imColQuad')),
+                      h('th', null, tr(lang, 'nodeLogic')),
+                      h('th', null, tr(lang, 'nodeAction')),
+                      h('th', null, tr(lang, 'nodeCost')),
+                      h('th', null, tr(lang, 'nodeVerify')),
+                      h('th', null, tr(lang, 'nodeBoundary')),
+                      h('th', null, tr(lang, 'imColCore')),
+                      h('th', null, tr(lang, 'imColNote')))),
+                  h('tbody', null,
+                    txt.quadrantWeights.map((qr, qi) => h('tr', { key: qi },
+                      h('td', { style: { fontWeight: 500, whiteSpace: 'nowrap' } }, qr.quad),
+                      (qr.w || []).map((wv, wi) => h('td', { key: wi, className: 'num' + (wi >= 3 ? ' sub' : '') }, wv)),
+                      h('td', { className: 'core' }, qr.core),
+                      h('td', { className: 'note' }, qr.note))))))) : null,
+
             Array.isArray(txt.triggers) && txt.triggers.length ? h('div', { className: 'cb-mdl-box' },
-              h('div', { className: 'cb-mdl-bk' }, h('span', { className: 'cb-mdl-dot g' }), tr(lang, 'whenTrigger')),
+              h('div', { className: 'cb-mdl-bk' }, h('span', { className: 'cb-mdl-dot g' }), tr(lang, isInsight ? 'imArchTrigger' : 'whenTrigger')),
               h('ul', { className: 'cb-mdl-ul' }, txt.triggers.map((s, i) => h('li', { key: i }, s)))) : null,
 
             Array.isArray(txt.exclusions) && txt.exclusions.length ? h('div', { className: 'cb-mdl-box alt' },
-              h('div', { className: 'cb-mdl-bk' }, h('span', { className: 'cb-mdl-dot r' }), tr(lang, 'whenExclude')),
+              h('div', { className: 'cb-mdl-bk' }, h('span', { className: 'cb-mdl-dot r' }), tr(lang, isInsight ? 'imBoundaryExcl' : 'whenExclude')),
               h('ul', { className: 'cb-mdl-ul' }, txt.exclusions.map((s, i) => h('li', { key: i }, s)))) : null,
 
             (txt.posCase || txt.negCase) ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
@@ -4633,7 +5475,7 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'cb-mdl-cq' }, txt.negCase.title),
                 h('div', { className: 'cb-mdl-ca' }, txt.negCase.desc)) : null) : null,
 
-            h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+            !isInsight ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
               h('div', { className: 'cb-mdl-bk' }, `${tr(lang, 'matchedBills')} (${matched.length})`),
               matched.length ? matched.map(b => {
                 const [lbl, bgc, col] = stTag(b)
@@ -4650,7 +5492,7 @@ window.__ModuleLoader__.load({
                   h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px', flex: 'none' } },
                     hs ? h('span', { style: { fontSize: '11px', fontWeight: 500, color: toneVar(hs.tone) } }, hs.label) : null,
                     h('span', { style: { fontSize: '11px', padding: '1px 8px', borderRadius: '9999px', background: bgc, color: col } }, lbl)))
-              }) : h('div', { style: { fontSize: '12px', color: 'var(--dim)', padding: '6px 2px' } }, tr(lang, 'emptyMatched'))),
+              }) : h('div', { style: { fontSize: '12px', color: 'var(--dim)', padding: '6px 2px' } }, tr(lang, 'emptyMatched'))) : null,
 
             txt.aiRule ? h('div', null,
               h('button', {
@@ -4658,7 +5500,7 @@ window.__ModuleLoader__.load({
                 className: 'cb-mdl-fold',
                 onClick: () => setShowRule(v => !v),
               },
-                h('span', null, tr(lang, 'aiRuleToggle')),
+                h('span', null, tr(lang, isInsight ? 'imValidToggle' : 'aiRuleToggle')),
                 h('span', null, showRule ? tr(lang, 'collapse') : tr(lang, 'expand'))),
               showRule ? h('div', { className: 'cb-mdl-fold-body' }, txt.aiRule) : null) : null)))
     }
@@ -4782,6 +5624,7 @@ window.__ModuleLoader__.load({
               groups: r.groups || FALLBACK_MODELS.groups,
               base: r.base || FALLBACK_MODELS.base,
               bases: Array.isArray(r.bases) && r.bases.length ? r.bases : (r.base ? [r.base] : [FALLBACK_MODELS.base]),
+              insightModels: Array.isArray(r.insightModels) && r.insightModels.length ? r.insightModels : FALLBACK_MODELS.insightModels,
               models: r.models,
             }
             liveModelsCatalog = nextCat
@@ -5236,7 +6079,9 @@ window.__ModuleLoader__.load({
       const totalModelsCount = allBases.length + (modelsCatalog.models || []).length
 
       const currentModelItem = view.k === 'model'
-        ? (allBases.find(b => b && b.id === view.id) || (modelsCatalog.models || []).find(m => m.id === view.id))
+        ? (allBases.find(b => b && b.id === view.id)
+          || (modelsCatalog.insightModels || []).find(m => m && m.id === view.id)
+          || (modelsCatalog.models || []).find(m => m.id === view.id))
         : null
 
       const mobTitle = view.k === 'review' ? tr(lang, 'review')

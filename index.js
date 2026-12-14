@@ -277,11 +277,7 @@ const loadEvidenceImages = async (ctx, billId, files) => {
 }
 
 const langHint = lang => lang === 'en'
-  ? '\n\n[Language Note] UI language is English. Keep JSON keys, model ids/states (models[].id, models[].state), and enum values (valid/incomplete/out_of_scope, 薄尾/右肥尾/左肥尾/双侧肥尾, 脆弱/强韧/反脆弱) exact as specified, and write all human-readable string values (checks, gate_message, domainReason, advice, summary, metrics.*, reconcilePrediction, reconcileStructure) in concise, natural plain English.'
-  : ''
-
-const langHintProse = lang => lang === 'en'
-  ? '\n\n[Language Note] Write the final text in concise, natural plain English.'
+  ? '\n\n[Language Note] UI language is English. Keep JSON keys, model ids/states (models[].id, models[].state), circuit states (ok/fail/idle), and enum values (valid/incomplete/out_of_scope, 薄尾/右肥尾/左肥尾/双侧肥尾, 脆弱/强韧/反脆弱) exact as specified; keep exec_slots.*.quote as literal substrings from the user claim, and write all human-readable string values (checks, gate_message, domainReason, exec_defects.*, circuit.*.label, metrics.*) in concise, natural plain English.'
   : ''
 
 const loadModelsCatalog = async () => {
@@ -339,26 +335,14 @@ const stakeLine = s => {
 }
 
 const SKILL_A_SYS = [
-  '你在对一笔认知账单做事前行为识别，只做门禁判定与结构定性，不写启发文字。',
+  '你在对一笔认知账单做事前行为识别与可执行性语义传感，只输出结构化 JSON，严禁计算分数或写散文。',
   '仅输出 JSON，不要 Markdown 代码块。',
-  '{"eval_status":"valid|incomplete|out_of_scope","missing":[],"checks":{"action":"","structure":"","verifiable":""},"gate_message":"","inputControllable":true,"resultPredictable":false,"models":[{"id":"","state":""}],"domain":"薄尾|右肥尾|左肥尾|双侧肥尾","domainReason":""}',
-].join('\n')
-
-const SKILL_A_BRIEF_SYS = [
-  '你是一个读过很多书、说话平实的朋友，在朋友把钱和时间交出去之前陪他把这件事过一遍。',
-  '3-4 句自然中文：先说他真正要解决的问题和关键要素；如果你确实想到一个贴切的理论、定律或概念就讲出来，想不到不必硬找。',
-  '不编造、不复述原话、不用反问句、不说教。直接输出这段文字，不要 JSON，不要标题。',
+  '{"eval_status":"valid|incomplete|out_of_scope","missing":[],"checks":{"action":"","structure":"","verifiable":""},"gate_message":"","inputControllable":true,"resultPredictable":false,"downside":{"uncapped":false,"irreversible":false,"reason":""},"models":[{"id":"","state":""}],"domain":"薄尾|右肥尾|左肥尾|双侧肥尾","domainReason":"","exec_slots":{"logicCause":{"hit":false,"quote":""},"logicBase":{"hit":false,"quote":""},"actionVerb":{"hit":true,"quote":""},"actionScope":{"hit":false,"quote":""},"verifyObs":{"hit":true,"quote":""},"verifyThresh":{"hit":false,"quote":""},"boundStop":{"hit":false,"quote":""},"boundDep":{"hit":false,"quote":""}},"exec_defects":{"logic":"","action":"","verify":"","boundary":""}}',
 ].join('\n')
 
 const SKILL_B_SYS = [
-  '你在给一张已结账的认知账单做确定性核算，只输出结构化结果，不写复盘文字。',
-  '只输出 JSON：{"metrics":{"moneyActual":"","moneyDelta":"","otherActual":"","otherDelta":"","extraGain":""},"inputControllable":true,"resultPredictable":false,"models":[{"id":"","state":"","inherited":false}]}',
-].join('\n')
-
-const SKILL_BRIEF_SYS = [
-  '你是一个读过很多书、说话很平实的人，正在听朋友讲他交给现实之后的真实结果。',
-  '帮他把这次经历说明了什么说出来：2-3 句自然中文，有信息增量；如果只是按计划走完，就说清它和预判的差别，不必强行找出意义。',
-  '不复述原话、不罗列金额与天数、不编造、不给行动建议、不评判对错。直接输出这段文字，不要 JSON，不要标题。',
+  '你在给一张已结账的认知账单做确定性核算与五节点回路实测回放，只输出结构化结果，不写复盘散文。',
+  '只输出 JSON：{"metrics":{"moneyActual":"","moneyDelta":"","otherActual":"","otherDelta":"","extraGain":""},"inputControllable":true,"resultPredictable":false,"models":[{"id":"","state":"","inherited":false}],"circuit":{"logic":{"state":"ok|fail|idle","label":""},"action":{"state":"ok|fail|idle","label":""},"cost":{"state":"ok|fail|idle","label":""},"verify":{"state":"ok|fail|idle","label":""},"boundary":{"state":"ok|fail|idle","label":""}}}',
 ].join('\n')
 
 /* ---------------------------------------------------------------- 解析 */
@@ -400,8 +384,138 @@ const pickModels = (rawModels, catalog, allowInherited = false) => {
   return out
 }
 
-/** 清洗挂账洞察：1 地基（决策四象限）+ 0~2 动态决策模型，并保留兼容字段与脆弱门禁一致性。 */
-const pickEvaluation = (raw, frontControllable, isReeval = false, catalog = null) => {
+/* -------- 可执行性传导模型（0.0–10.0 确定性代数计分内核） -------- */
+const EXEC_QUAD_WEIGHTS = {
+  cc: [2.0, 3.0, 2.5, 1.5, 1.0], // Q1 常规执行（可控·可预测）
+  cu: [2.0, 2.5, 2.5, 1.5, 1.5], // Q2 小额探路（可控·不可预测）
+  uc: [2.5, 2.0, 2.5, 1.5, 1.5], // Q3 杠杆押注（不可控·可预测）
+  uu: [2.0, 2.0, 2.5, 1.5, 2.0], // Q4 高危涉险（不可控·不可预测）
+}
+
+const normChars = s => String(s || '')
+  .toLowerCase()
+  .replace(/[\s\p{P}\p{S}]+/gu, '')
+
+const isQuoteGrounded = (claim, quote) => {
+  const cq = normChars(quote)
+  if (cq.length < 2) return false
+  const cc = normChars(claim)
+  if (!cc) return false
+  if (cc.includes(cq)) return true
+  let hit = 0
+  for (const ch of cq) {
+    if (cc.includes(ch)) hit++
+  }
+  return (hit / cq.length) >= 0.75
+}
+
+const computeExecutability = ({ claim, stake, inputControllable, resultPredictable, rawSlots, rawDefects, lang }) => {
+  const en = lang === 'en'
+  const rs = (rawSlots && typeof rawSlots === 'object') ? rawSlots : {}
+  const rd = (rawDefects && typeof rawDefects === 'object') ? rawDefects : {}
+  const pickSlot = (key, forceGatePass = false) => {
+    const item = (rs[key] && typeof rs[key] === 'object') ? rs[key] : {}
+    const q = String(item.quote || '').trim().slice(0, 32)
+    if (forceGatePass) return { hit: true, quote: q }
+    const grounded = item.hit === true && isQuoteGrounded(claim, q)
+    return { hit: grounded, quote: grounded ? q : '' }
+  }
+
+  const l1 = pickSlot('logicCause')
+  const l2 = pickSlot('logicBase')
+  const a1 = pickSlot('actionVerb', true)
+  const a2Raw = pickSlot('actionScope')
+  const a2 = { hit: a1.hit && a2Raw.hit, quote: (a1.hit && a2Raw.hit) ? a2Raw.quote : '' }
+  const v1 = pickSlot('verifyObs', true)
+  const v2Raw = pickSlot('verifyThresh')
+  const v2 = { hit: v1.hit && v2Raw.hit, quote: (v1.hit && v2Raw.hit) ? v2Raw.quote : '' }
+  const b1 = pickSlot('boundStop')
+  const b2 = pickSlot('boundDep')
+
+  const s = stake || {}
+  const moneyMode = s.moneyMode || (Number(s.cashPct) > 0 ? 'locked' : (s.cashPct === 0 ? 'none' : 'uncertain'))
+  const timeMode = s.timeMode || (Number(s.days) > 0 ? 'locked' : 'uncertain')
+  const otherMode = s.otherMode || (String(s.other || '').trim() ? 'locked' : 'uncertain')
+  const c1Hit = timeMode === 'locked'
+  const c2Hit = moneyMode !== 'uncertain' && otherMode !== 'uncertain'
+
+  const quadKey = inputControllable
+    ? (resultPredictable ? 'cc' : 'cu')
+    : (resultPredictable ? 'uc' : 'uu')
+  const w = EXEC_QUAD_WEIGHTS[quadKey] || EXEC_QUAD_WEIGHTS.cu
+  const gate = (a1.hit && v1.hit) ? 1 : 0
+
+  const u = [
+    (l1.hit ? 0.6 : 0) + (l2.hit ? 0.4 : 0),
+    (a1.hit ? 0.6 : 0) + (a2.hit ? 0.4 : 0),
+    (c1Hit ? 0.6 : 0) + (c2Hit ? 0.4 : 0),
+    (v1.hit ? 0.6 : 0) + (v2.hit ? 0.4 : 0),
+    (b1.hit ? 0.6 : 0) + (b2.hit ? 0.4 : 0),
+  ]
+  const stateOf = uVal => (uVal >= 0.999 ? 'full' : uVal > 0 ? 'half' : 'break')
+  const ptsOf = (wi, ui) => Math.round(gate * wi * ui * 10) / 10
+
+  const costDefect = (c1Hit && c2Hit) ? ''
+    : (!c1Hit && !c2Hit)
+      ? (en ? 'Time, money & hidden inputs uncapped' : '金钱 / 时间 / 其他投入均未封顶')
+      : (!c1Hit)
+        ? (en ? 'Timeline unlocked (3-day fallback)' : '未锁明确期限（按 3 天兜底）')
+        : (en ? 'Cash or hidden resource cap unlocked' : '金钱或隐性资源敞口未封顶')
+
+  const fallbackDefects = {
+    logic: (!l1.hit && !l2.hit)
+      ? (en ? 'No causal mechanism or baseline cited' : '无因果作用机制，无事实或经验基准')
+      : (!l1.hit ? (en ? 'Missing causal mechanism' : '缺因果作用机制推演') : (en ? 'Missing baseline or reference' : '缺过往基线或现成参照')),
+    action: !a2.hit ? (en ? 'Action stated, batch/scope unbounded' : '已有具体动作，未圈定批次或作用范围') : '',
+    verify: !v2.hit ? (en ? 'Observable signal only, no pass threshold' : '有观测方向，未设量化过线阈值') : '',
+    boundary: (!b1.hit && !b2.hit)
+      ? (en ? 'No stop-loss line or dependency check' : '无止损退出线，未列外部依赖或排他')
+      : (!b1.hit ? (en ? 'Confounders noted, missing stop/revert line' : '已识别依赖排他，缺止损退出线') : (en ? 'Stop line set, dependencies unstated' : '已设止损线，未列外部依赖')),
+  }
+
+  const defs = [
+    { key: 'logic', h1: l1, h2: l2, rawDef: rd.logic },
+    { key: 'action', h1: a1, h2: a2, rawDef: rd.action },
+    { key: 'cost', h1: { hit: c1Hit, quote: '' }, h2: { hit: c2Hit, quote: '' }, rawDef: costDefect, isCode: true },
+    { key: 'verify', h1: v1, h2: v2, rawDef: rd.verify },
+    { key: 'boundary', h1: b1, h2: b2, rawDef: rd.boundary },
+  ]
+
+  const nodes = defs.map((d, idx) => {
+    const st = stateOf(u[idx])
+    const pts = ptsOf(w[idx], u[idx])
+    const defect = st === 'full' ? ''
+      : d.isCode ? costDefect
+        : (String(d.rawDef || '').trim().slice(0, 48) || fallbackDefects[d.key] || '')
+    return {
+      key: d.key,
+      state: st,
+      points: pts,
+      maxPoints: w[idx],
+      hit1: d.h1.hit,
+      hit2: d.h2.hit,
+      quote1: d.h1.quote || '',
+      quote2: d.h2.quote || '',
+      defect,
+    }
+  })
+
+  const score = Math.round(nodes.reduce((acc, n) => acc + n.points, 0) * 10) / 10
+  const breaks = nodes.filter(n => n.state === 'break').length
+  const halfs = nodes.filter(n => n.state === 'half').length
+  return {
+    engineId: 'executability-v2',
+    quadKey,
+    gated: gate === 1,
+    score,
+    breaks,
+    halfs,
+    nodes,
+  }
+}
+
+/** 清洗挂账洞察：1 地基（决策四象限）+ 0~2 动态决策模型 + 可执行性传导模型，并保留兼容字段。 */
+const pickEvaluation = (raw, frontControllable, isReeval = false, catalog = null, meta = {}) => {
   const o = jsonBlock(raw)
   if (!o) return null
   let status = ['valid', 'incomplete', 'out_of_scope'].includes(o.eval_status) ? o.eval_status : 'incomplete'
@@ -466,26 +580,38 @@ const pickEvaluation = (raw, frontControllable, isReeval = false, catalog = null
   const fragility = irreversible
     ? '脆弱'
     : (domain === '右肥尾' || hasAntifragileModel) ? '反脆弱' : '强韧'
+  const resultPredictable = o.resultPredictable === true
+  const exec = computeExecutability({
+    claim: meta.claim || '',
+    stake: meta.stake || {},
+    inputControllable: ctl,
+    resultPredictable,
+    rawSlots: o.exec_slots,
+    rawDefects: o.exec_defects,
+    lang: meta.lang,
+  })
   return {
     ...ev,
     missing: [],
     inputControllable: ctl,
     overrodeFront: frontControllable !== false && aiCtl === false,
-    resultPredictable: o.resultPredictable === true,
+    resultPredictable,
     domain,
     domainReason: String(o.domainReason || '').trim().slice(0, 160),
     downside: { uncapped, irreversible, reason: downsideReason },
     needsConfirm,
     fragility,
     models,
+    exec,
     advice: String(o.advice || '').trim().slice(0, 900),
   }
 }
 
-/** 结账第一轮：只解析确定性核算结果（金额 / 坐标 / 标签），文字由第二轮独立生成 */
-const pickReconcileCore = (raw, catalog = null, prevEval = null) => {
+/** 结账确定性核算与五节点回路回放清洗 */
+const pickReconcileCore = (raw, catalog = null, prevEval = null, verdict = null, lang = 'zh') => {
   const o = jsonBlock(raw)
   if (!o) return null
+  const en = lang === 'en'
   const rawM = (o.metrics && typeof o.metrics === 'object') ? o.metrics : {}
   const metrics = {
     moneyActual: String(rawM.moneyActual || '').trim().slice(0, 40),
@@ -505,7 +631,31 @@ const pickReconcileCore = (raw, catalog = null, prevEval = null) => {
   const resultPredictable = typeof o.resultPredictable === 'boolean'
     ? o.resultPredictable
     : (prevEval && typeof prevEval.resultPredictable === 'boolean' ? prevEval.resultPredictable : null)
-  return { metrics, inputControllable, resultPredictable, models }
+
+  const rcRaw = (o.circuit && typeof o.circuit === 'object') ? o.circuit : {}
+  const isWin = verdict === 'win'
+  const isOverMoney = /^\s*\+\d/.test(metrics.moneyDelta || '')
+  const fallbackCircuit = {
+    logic: { state: isWin ? 'ok' : 'fail', label: isWin ? (en ? 'Verified' : '已印证') : (en ? 'Falsified' : '假设证伪') },
+    action: { state: 'ok', label: en ? 'Executed' : '已执行' },
+    cost: { state: isOverMoney ? 'fail' : 'ok', label: isOverMoney ? (en ? 'Overrun' : '已超支') : (en ? 'In Cap' : '额度内') },
+    verify: { state: isWin ? 'ok' : 'fail', label: isWin ? (en ? 'Passed' : '已达标') : (en ? 'Missed' : '未达标') },
+    boundary: { state: 'idle', label: en ? 'Untriggered' : '未触发' },
+  }
+  const VALID_ST = ['ok', 'fail', 'idle']
+  const circuit = {}
+  for (const k of ['logic', 'action', 'cost', 'verify', 'boundary']) {
+    const item = (rcRaw[k] && typeof rcRaw[k] === 'object') ? rcRaw[k] : {}
+    const fb = fallbackCircuit[k]
+    let st = VALID_ST.includes(item.state) ? item.state : fb.state
+    let lbl = String(item.label || '').trim().slice(0, 14) || fb.label
+    if (k === 'cost' && isOverMoney) {
+      st = 'fail'
+      lbl = en ? 'Overrun' : '已超支'
+    }
+    circuit[k] = { state: st, label: lbl }
+  }
+  return { metrics, inputControllable, resultPredictable, models, circuit }
 }
 
 /* ---------------------------------------------------------------- 附件 */
@@ -561,46 +711,24 @@ export function apply(ctx) {
       const catalog = await loadModelsCatalog()
       const coreSys = (await loadSkill('挂账单·行为识别.md', SKILL_A_SYS)) + buildModelsIndex(catalog, 'pre')
       const reevalNote = isReeval
-        ? '\n\n【重新洞察模式覆盖】当前为已入账历史账单的重新洞察：请跳过要素残缺或超出范围的门禁拦截，直接基于已有预判与投入给出客观的常用地基定性（inputControllable / resultPredictable）与最命中的 1–2 个巨人经验（models），且 eval_status 必须输出 "valid"。'
+        ? '\n\n【重新洞察模式覆盖】当前为已入账历史账单的重新洞察：请跳过要素残缺或超出范围的门禁拦截，直接基于已有预判与投入给出客观的常用地基定性（inputControllable / resultPredictable）、最命中的 1–2 个巨人经验（models）以及完整的可执行性语义传感槽位（exec_slots / exec_defects），且 eval_status 必须输出 "valid"。'
         : ''
       const coreRaw = await streamText(ctx, coreSys + reevalNote, user + langHint(body.lang), 45000)
-      const core = pickEvaluation(coreRaw, front, isReeval, catalog)
+      const core = pickEvaluation(coreRaw, front, isReeval, catalog, {
+        claim,
+        stake: body.stake,
+        lang: body.lang,
+      })
       if (!core) {
         if (useSse) { sse('error', { error: 'unparsed' }); try { res.end() } catch {}; return }
         return send(res, 200, { ok: false, error: 'unparsed' })
       }
-      // 门禁未过不生成启发文字
-      if (core.evalStatus !== 'valid') {
-        if (useSse) { sse('done', { evaluation: core }); try { res.end() } catch {}; return }
-        return send(res, 200, { ok: true, evaluation: core })
-      }
-
-      // 第二轮：纯文本预判洞察（只给原始记录，不注入坐标与标签）
-      let advice = ''
-      try {
-        const briefUser = [
-          `预判：${claim}`,
-          '',
-          '投入：',
-          stakeLine(body.stake),
-        ].join('\n')
-        const briefSys = await loadSkill('挂账单·预判洞察.md', SKILL_A_BRIEF_SYS)
-        sse('phase', { phase: 'write' })
-        advice = String(await streamText(
-          ctx,
-          briefSys,
-          briefUser + langHintProse(body.lang),
-          45000,
-          null,
-          text => sse('delta', { text }),
-        )).trim().slice(0, 900)
-      } catch {}
       if (useSse) {
-        sse('done', { evaluation: { ...core, advice } })
+        sse('done', { evaluation: core })
         try { res.end() } catch {}
         return
       }
-      return send(res, 200, { ok: true, evaluation: { ...core, advice } })
+      return send(res, 200, { ok: true, evaluation: core })
     } catch (e) {
       const msg = String((e && e.message) || e)
       if (res.headersSent) {
@@ -673,10 +801,23 @@ export function apply(ctx) {
       }
 
       sse('phase', { phase: 'read' })
+      let evidenceImages = []
+      if (body.includeEvidence === true && files.length && await resolveVisionSupport(ctx)) {
+        evidenceImages = await loadEvidenceImages(ctx, body.billId, files)
+        if (evidenceImages.length) sse('phase', { phase: 'vision' })
+      }
       const catalog = await loadModelsCatalog()
       const coreSys = (await loadSkill('结账单·行为识别.md', SKILL_B_SYS)) + buildModelsIndex(catalog, 'post')
-      const coreRaw = await streamText(ctx, coreSys, coreUser + langHint(body.lang), 45000)
-      const core = pickReconcileCore(coreRaw, catalog, ev)
+      const coreRaw = await streamText(
+        ctx,
+        coreSys,
+        coreUser + langHint(body.lang),
+        45000,
+        null,
+        null,
+        evidenceImages.length ? evidenceImages : null,
+      )
+      const core = pickReconcileCore(coreRaw, catalog, ev, body.verdict, body.lang)
       if (!core) {
         if (useSse) {
           sse('error', { error: 'unparsed' })
@@ -686,46 +827,15 @@ export function apply(ctx) {
         return send(res, 200, { ok: false, error: 'unparsed' })
       }
 
-      // 可选：把实证图片一并交给模型（默认关闭；不支持视觉时自动跳过，失败退回纯文本）
-      let evidenceImages = []
-      if (body.includeEvidence === true && files.length && await resolveVisionSupport(ctx)) {
-        evidenceImages = await loadEvidenceImages(ctx, body.billId, files)
-        if (evidenceImages.length) sse('phase', { phase: 'vision' })
-      }
-
-      // 第二轮：纯文本洞察（只给原始记录，不注入坐标、金额与标签）
-      sse('phase', { phase: 'write' })
-      let summary = ''
-      try {
-        const briefUser = [
-          `当初的预判：${claim}`,
-          '',
-          '当初的投入：',
-          stakeTxt,
-          '',
-          `用户自判结果：${verdictTxt}`,
-          `实际发生了什么：${settleText}`,
-        ].join('\n')
-        const briefSys = await loadSkill('结账单·事件洞察.md', SKILL_BRIEF_SYS)
-        summary = String(await streamText(
-          ctx,
-          briefSys,
-          briefUser + langHintProse(body.lang),
-          45000,
-          null,
-          text => sse('delta', { text }),
-          evidenceImages.length ? evidenceImages : null,
-        )).trim().slice(0, 900)
-      } catch {}
-
       const reconcile = {
-        summary,
+        summary: '',
         prediction: '',
         structure: '',
         metrics: core.metrics,
         inputControllable: core.inputControllable,
         resultPredictable: core.resultPredictable,
         models: core.models,
+        circuit: core.circuit,
       }
       if (useSse) {
         sse('done', { reconcile })
