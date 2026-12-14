@@ -14,6 +14,26 @@
 - 上传的实证图片保存在本机 `attachments/{billId}/`，自定义 API Key 仅保存在本机 `settings.json`（`0600` 权限），不会上传到任何第三方服务器；
 - 支持直接使用当前 DeepSeek Harness 默认模型、指定 DSH 已配厂商模型，或接入任意 OpenAI 兼容 API（含一键测试连接）。
 
+## 可选云端同步（默认关闭，给自建云端账本的人）
+
+默认情况下插件只读写本机数据。若你自己部署了兼容 `/cognitive-bill-api/v2/*` 的云端账本（例如自己的 Cloudflare Worker），可以在**本机**放一份私有配置（不要提交、不要放进插件目录）：
+
+`~/.dsh/cognitive-bill/sync.json`（权限 `0600`）
+
+```json
+{
+  "enabled": true,
+  "baseUrl": "https://<你的 Worker 域名>",
+  "accessClientId": "<Cloudflare Access Service Token 的 Client Id>",
+  "accessClientSecret": "<Client Secret>"
+}
+```
+
+- 配置存在且 `enabled` 不为 `false`：`/load` `/save` `/upload` `/file` `/delete-files` `/stats` `/rev` 转发到该云端（带 Service Token 头），AI / 设置 / 模型仍走本机 DSH。
+- 没有配置或 `enabled:false`：完全本机，行为和旧版一致；不会请求任何外部地址。
+- 配置损坏 / 不完整：接口返回 `503 sync-config-invalid`，**不会**静默退回本机（避免又写成两本账）。
+- 删除该文件即可关闭同步（刷新页面后生效）；同步期间不会写本机 `bills.jsonl`（它保留为同步前的本机存档）。
+
 ## 自定义 AI 判断规则
 
 插件目录下 `skills/` 里的文件即为 AI 真实读取的规则，修改后下次请求立即生效，无需重启应用：
@@ -25,6 +45,12 @@
 ---
 
 ## 版本日志 · Changelog
+
+### v0.4.4（2026-12-15）
+- **可选云端同步（默认关闭）**：只有本机私有 `~/.dsh/cognitive-bill/sync.json` 存在并启用时，账本/附件接口才转发到自建云端账本；无配置时纯本机行为不变。配置损坏返回 503，不静默分叉。公开包内不含任何个人账本地址 / 资源 ID / token。
+- **自动刷新与冲突保护**：云端账本 `/load` 带 `rev` 时启用乐观锁；可见时每 13 秒轻量查 `/rev`，切回前台 / 聚焦 / 恢复网络立即查。正在编辑（新账单 / 结账表单）时不自动覆盖，只提示并保留草稿；保存带 `baseRev`，409 冲突时提示并把本页快照另存本机恢复点，可「载入最新」或确认后「用本页版本覆盖云端」。
+- **前端归一**：独立 Web 部署与插件共用同一份 `client.js`（Web 只保留 loader / base.css / 构建等宿主适配）；移动端排版修复与 Web 设置能力分支并入共享客户端。
+- **发布门禁**：公开包按 `package.json` 的 `files` 白名单打包，打包前 / 解包后扫描本机真实敏感值，命中即失败。
 
 ### v0.4.3（2026-12-14）
 - **对外表述统一**：README 开场、locale 中英简介、package 描述与官网简介改为「为自己的选择买单。一个帮你沉淀认知成长经历的记账工具」；以事件为单位说明行动前的预判、投入和行动后的结果复盘。

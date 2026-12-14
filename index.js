@@ -87,6 +87,102 @@ const readBody = async req => {
   return raw ? JSON.parse(raw) : {}
 }
 
+/* ---------------------------------------------------------------- 可选云端同步（个人本机私有配置）
+ *
+ * 公开插件默认只读写本机 bills.jsonl / attachments。
+ * 仅当本机存在 ~/.dsh/cognitive-bill/sync.json（0600，绝不在插件包里）且 enabled 不为 false 时，
+ * 账本 / 附件接口才转给已配置的 Worker；AI / settings / models 仍走本机 DSH。
+ * 配置存在但无效时不静默回退本机账本（避免悄悄分成两本）：返回 503，让问题可见。
+ */
+const SYNC_CONFIG_FILE = process.env.COGNITIVE_BILL_SYNC_CONFIG
+  ? path.resolve(String(process.env.COGNITIVE_BILL_SYNC_CONFIG))
+  : path.join(os.homedir(), '.dsh', 'cognitive-bill', 'sync.json')
+
+const validSyncBaseUrl = s => {
+  try {
+    const u = new URL(String(s || ''))
+    if (u.protocol === 'https:') return true
+    return u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)
+  } catch { return false }
+}
+
+const loadSyncConfig = async () => {
+  let raw = null
+  try {
+    raw = await readFile(SYNC_CONFIG_FILE, 'utf8')
+  } catch (e) {
+    if (e && e.code === 'ENOENT') return { mode: 'local' }
+    return { mode: 'error', error: 'sync-config-unreadable' }
+  }
+  let cfg = null
+  try { cfg = JSON.parse(raw) } catch { return { mode: 'error', error: 'sync-config-invalid-json' } }
+  if (!cfg || typeof cfg !== 'object') return { mode: 'error', error: 'sync-config-invalid' }
+  if (cfg.enabled === false) return { mode: 'local' }
+  const baseUrl = String(cfg.baseUrl || '').trim().replace(/\/+$/, '')
+  const clientId = String(cfg.accessClientId || '').trim()
+  const clientSecret = String(cfg.accessClientSecret || '').trim()
+  if (!validSyncBaseUrl(baseUrl) || !clientId || !clientSecret) return { mode: 'error', error: 'sync-config-incomplete' }
+  return { mode: 'cloud', baseUrl, clientId, clientSecret }
+}
+
+const readRawBody = async req => {
+  const chunks = []
+  let size = 0
+  for await (const c of req) {
+    size += c.length
+    if (size > MAX_BODY) throw new Error('too-large')
+    chunks.push(c)
+  }
+  return Buffer.concat(chunks)
+}
+
+/** 把本机同源请求原样转给云端账本（带 Access Service Token），响应原样回传。 */
+const proxySync = async (req, res, cfg, sub) => {
+  try {
+    const rawUrl = String(req.url || '')
+    const qi = rawUrl.indexOf('?')
+    const qs = qi >= 0 ? rawUrl.slice(qi) : ''
+    const hasBody = !['GET', 'HEAD'].includes(String(req.method || '').toUpperCase())
+    const body = hasBody ? await readRawBody(req) : undefined
+    const headers = {
+      'CF-Access-Client-Id': cfg.clientId,
+      'CF-Access-Client-Secret': cfg.clientSecret,
+      accept: req.headers.accept || '*/*',
+    }
+    if (body !== undefined) headers['content-type'] = req.headers['content-type'] || 'application/json'
+    const resp = await fetch(`${cfg.baseUrl}/cognitive-bill-api/v2${sub}${qs}`, {
+      method: req.method,
+      headers,
+      body: hasBody ? body : undefined,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(60000),
+    })
+    const buf = Buffer.from(await resp.arrayBuffer())
+    const ct = resp.headers.get('content-type') || 'application/json; charset=utf-8'
+    res.writeHead(resp.status, {
+      'content-type': ct,
+      'content-length': buf.length,
+      'cache-control': 'no-store',
+      ...(resp.headers.get('content-disposition') ? { 'content-disposition': resp.headers.get('content-disposition') } : {}),
+    })
+    res.end(buf)
+  } catch (e) {
+    send(res, 502, { ok: false, error: 'sync-unavailable', detail: String((e && e.message) || e).slice(0, 120) })
+  }
+}
+
+/** 返回 true = 已处理（云端代理或配置错误响应）；false = 继续走本机路径。 */
+const cloudSync = async (req, res, sub) => {
+  const cfg = await loadSyncConfig()
+  if (cfg.mode === 'error') {
+    send(res, 503, { ok: false, error: 'sync-config-invalid', detail: cfg.error })
+    return true
+  }
+  if (cfg.mode !== 'cloud') return false
+  await proxySync(req, res, cfg, sub)
+  return true
+}
+
 const jsonBlock = raw => {
   const s = String(raw || '').trim()
   if (!s) return null
@@ -892,8 +988,12 @@ export function apply(ctx) {
           }
         } catch {}
         const visionSupported = await resolveVisionSupport(ctx)
+        const sync = await loadSyncConfig()
         return send(res, 200, {
           ok: true,
+          host: 'plugin',
+          managedAiKey: false,
+          sync: { mode: sync.mode },
           visionSupported,
           settings: {
             modelMode: cfg.modelMode,
@@ -906,7 +1006,7 @@ export function apply(ctx) {
           },
           defaultSelection,
           providers,
-          dataDir: ROOT_DIR,
+          dataDir: sync.mode === 'cloud' ? 'Cloudflare D1' : ROOT_DIR,
         })
       }
       if (req.method === 'POST') {
@@ -927,6 +1027,9 @@ export function apply(ctx) {
         await saveSettings(next)
         return send(res, 200, {
           ok: true,
+          host: 'plugin',
+          managedAiKey: false,
+          sync: { mode: (await loadSyncConfig()).mode },
           settings: {
             modelMode: next.modelMode,
             provider: next.provider,
@@ -971,6 +1074,7 @@ export function apply(ctx) {
   reg('/cognitive-bill-api/v2/upload', async (req, res) => {
     try {
       if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method' })
+      if (await cloudSync(req, res, '/upload')) return
       const body = await readBody(req)
       const billId = safeId(body.billId)
       if (!billId) return send(res, 400, { ok: false, error: 'bad-bill' })
@@ -1000,6 +1104,7 @@ export function apply(ctx) {
   reg('/cognitive-bill-api/v2/file', async (req, res) => {
     try {
       if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method' })
+      if (await cloudSync(req, res, '/file')) return
       const u = new URL(req.url, 'http://127.0.0.1')
       const billId = safeId(u.searchParams.get('billId'))
       const file = safeName(u.searchParams.get('file'))
@@ -1018,6 +1123,7 @@ export function apply(ctx) {
   reg('/cognitive-bill-api/v2/delete-files', async (req, res) => {
     try {
       if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method' })
+      if (await cloudSync(req, res, '/delete-files')) return
       const body = await readBody(req)
       const billId = safeId(body.billId)
       if (!billId) return send(res, 400, { ok: false, error: 'bad-bill' })
@@ -1035,6 +1141,7 @@ export function apply(ctx) {
   reg('/cognitive-bill-api/v2/load', async (req, res) => {
     try {
       if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method' })
+      if (await cloudSync(req, res, '/load')) return
       if (!existsSync(BILLS_FILE)) {
         return send(res, 200, { ok: true, exists: false, bills: [], dir: ROOT_DIR })
       }
@@ -1054,10 +1161,22 @@ export function apply(ctx) {
     }
   })
 
+  /* -------- 轻量版本号（云端同步开启时转 Worker /rev；本机模式返回 null，不轮询） -------- */
+  reg('/cognitive-bill-api/v2/rev', async (req, res) => {
+    try {
+      if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method' })
+      if (await cloudSync(req, res, '/rev')) return
+      return send(res, 200, { ok: true, rev: null, local: true })
+    } catch (e) {
+      return send(res, 500, { ok: false, error: String((e && e.message) || e) })
+    }
+  })
+
   /* -------- 识别统计落盘（按天累计的门禁结论，独立于账单文件） -------- */
   reg('/cognitive-bill-api/v2/stats', async (req, res) => {
     try {
       if (req.method === 'GET') {
+        if (await cloudSync(req, res, '/stats')) return
         try {
           const raw = await readFile(STATS_FILE, 'utf8')
           const o = JSON.parse(raw)
@@ -1067,6 +1186,7 @@ export function apply(ctx) {
         }
       }
       if (req.method === 'POST') {
+        if (await cloudSync(req, res, '/stats')) return
         const body = await readBody(req)
         const gate = (body && typeof body.gate === 'object' && body.gate) || {}
         await mkdir(ROOT_DIR, { recursive: true })
@@ -1085,6 +1205,7 @@ export function apply(ctx) {
   reg('/cognitive-bill-api/v2/save', async (req, res) => {
     try {
       if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method' })
+      if (await cloudSync(req, res, '/save')) return
       const body = await readBody(req)
       await mkdir(ROOT_DIR, { recursive: true })
       const bills = Array.isArray(body.bills) ? body.bills : []
@@ -1105,5 +1226,5 @@ export function apply(ctx) {
     }
   })
 
-  console.log('[cognitive-bill] routes ready at', ROOT_DIR)
+  loadSyncConfig().then(s => console.log('[cognitive-bill] routes ready at', ROOT_DIR, '· sync:', s.mode)).catch(() => {})
 }

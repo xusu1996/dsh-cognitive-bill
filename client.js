@@ -6,9 +6,13 @@ window.__ModuleLoader__.load({
     const { useState, useEffect, useRef, useCallback } = React
 
     const KEY = 'cognitive-bill-v1'
+    // 云端同步（Web / 配置了同步的插件）：账本 rev 乐观锁 + 自动刷新。
+    const REV_KEY = 'cognitive-bill-web-rev'
+    const CONFLICT_BACKUP_KEY = 'cognitive-bill-conflict-backup'
+    const SYNC_POLL_MS = 13000
     const THEME_KEY = 'cognitive-bill-theme'
     const PREFS_KEY = 'cognitive-bill-prefs-v1'
-    const VERSION = '0.4.3'
+    const VERSION = '0.4.4'
     const MAX_CLAIM = 480
     const MAX_ACTUAL = 480
     const MAX_OTHER = 60
@@ -418,6 +422,11 @@ window.__ModuleLoader__.load({
 /* 顶栏（与主体 580px 精准左右对齐，三列网格保证中间严格居中） */
 .cb-bar{flex:none;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);}
 .cb-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overflow-anchor:none;scrollbar-gutter:stable;}
+.cb-syncbar{max-width:580px;margin:12px auto 0;padding:10px 12px;border-radius:12px;border:1px solid var(--amberLine);background:var(--amberBg);color:var(--amberInk);display:flex;gap:10px;flex-direction:column;font-size:12px;line-height:1.55;}
+.cb-syncbar.conflict{border-color:var(--redLine);background:var(--redBg);color:var(--red);}
+.cb-syncbar-t{white-space:pre-wrap;overflow-wrap:anywhere;}
+.cb-syncbar-b{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;}
+@media (max-width:639px){.cb-syncbar{margin:10px 12px 0;}}
 .cb-bar-in{max-width:580px;margin:0 auto;padding:0 18px;height:54px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;}
 .cb-bar-l{display:flex;align-items:center;justify-content:flex-start;min-width:0;}
 .cb-bar-c{display:flex;align-items:center;justify-content:center;min-width:0;}
@@ -993,7 +1002,7 @@ window.__ModuleLoader__.load({
 .cb-mdl-brow-l{display:flex;align-items:center;gap:8px;min-width:0;}
 .cb-mdl-btxt{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 /* 洞察模型（可插拔引擎）架构与四象限权重矩阵表 */
-.cb-im-formula{font-size:12.5px;padding:10px 13px;border-radius:10px;background:var(--paper);border:1px solid var(--line);color:var(--ink);overflow-x:auto;white-space:nowrap;}
+.cb-im-formula{font-size:12.5px;line-height:1.65;padding:10px 13px;border-radius:10px;background:var(--paper);border:1px solid var(--line);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;}
 .cb-im-dims{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--paper);overflow:hidden;}
 .cb-im-drow{padding:13px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:9px;}
 .cb-im-drow:last-child{border-bottom:none;}
@@ -1007,7 +1016,9 @@ window.__ModuleLoader__.load({
 .cb-im-slot{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:9px 11px;}
 .cb-im-st{font-size:12px;font-weight:600;color:var(--ink);margin-bottom:3px;}
 .cb-im-sd{font-size:11.5px;color:var(--mid);line-height:1.52;text-wrap:pretty;}
-.cb-im-qwrap{border:1px solid var(--line);border-radius:12px;background:var(--stub);overflow-x:auto;}
+.cb-im-qwrap{border:1px solid var(--line);border-radius:12px;background:var(--stub);overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;}
+.cb-im-scrollhint{display:none;font-size:11px;line-height:1.4;color:var(--dim);margin-top:-2px;}
+@media (max-width:640px){.cb-im-scrollhint{display:block;}}
 .cb-im-qtbl{width:100%;border-collapse:collapse;font-size:11.5px;font-variant-numeric:tabular-nums;}
 .cb-im-qtbl th{text-align:left;font-weight:500;font-size:11px;color:var(--dim);padding:10px 10px 8px;border-bottom:1px solid var(--lineStub);white-space:nowrap;}
 .cb-im-qtbl td{padding:9px 10px;border-bottom:1px solid var(--lineStub);color:var(--ink);vertical-align:top;}
@@ -3845,6 +3856,8 @@ window.__ModuleLoader__.load({
       const [testing, setTesting] = useState(false)
       const [saving, setSaving] = useState(false)
       const [visionOk, setVisionOk] = useState(false)
+      const [managedAi, setManagedAi] = useState(false) // Web 宿主：Key 只在 Worker secret，不可在此编辑
+      const [syncInfo, setSyncInfo] = useState(null)
 
       useEffect(() => {
         let alive = true
@@ -3852,13 +3865,16 @@ window.__ModuleLoader__.load({
           if (!alive) return
           setLoading(false)
           if (!r || !r.ok) { setApiErr(true); return }
+          const managed = r.managedAiKey === true || r.host === 'web'
+          setManagedAi(managed)
+          setSyncInfo(r.sync || null)
           setVisionOk(Boolean(r.visionSupported))
           const s = r.settings || {}
           const ps = Array.isArray(r.providers) ? r.providers : []
           setProviders(ps)
           setDefaultSel(r.defaultSelection || null)
           setDataDir(r.dataDir || '')
-          setModelMode(s.modelMode || 'dsh-default')
+          setModelMode(managed ? 'custom' : (s.modelMode || 'dsh-default'))
           const initProv = s.provider || (ps[0] && ps[0].id) || ''
           const pObj = ps.find(p => p.id === initProv) || ps[0]
           const initMod = s.model || (pObj && pObj.models && pObj.models[0] && pObj.models[0].id) || ''
@@ -3886,11 +3902,13 @@ window.__ModuleLoader__.load({
       const saveModelCfg = async (override = {}) => {
         setSaving(true)
         setStatusMsg(null)
-        const payload = {
-          modelMode: override.modelMode !== undefined ? override.modelMode : modelMode,
-          provider, model, customBaseUrl, customApiKey, customModel,
-          clearApiKey: override.clearApiKey === true,
-        }
+        const payload = managedAi
+          ? { customBaseUrl, customModel }
+          : {
+              modelMode: override.modelMode !== undefined ? override.modelMode : modelMode,
+              provider, model, customBaseUrl, customApiKey, customModel,
+              clearApiKey: override.clearApiKey === true,
+            }
         const r = await api('/cognitive-bill-api/v2/settings', payload)
         setSaving(false)
         if (r && r.ok && r.settings) {
@@ -3906,9 +3924,9 @@ window.__ModuleLoader__.load({
       const testModelCfg = async () => {
         setTesting(true)
         setStatusMsg(null)
-        const r = await api('/cognitive-bill-api/v2/test-model', {
-          modelMode, provider, model, customBaseUrl, customApiKey, customModel,
-        })
+        const r = await api('/cognitive-bill-api/v2/test-model', managedAi
+          ? { customBaseUrl, customModel }
+          : { modelMode, provider, model, customBaseUrl, customApiKey, customModel })
         setTesting(false)
         if (r && r.ok) {
           setStatusMsg({ kind: 'ok', text: `${tr(lang, 'testOk')} (${r.latencyMs || 0}ms)` })
@@ -3985,17 +4003,22 @@ window.__ModuleLoader__.load({
           h('div', { className: 'cb-field-hint' },
             visionOk ? tr(lang, 'evidenceHint') : tr(lang, 'evidenceHintNoVision')),
 
-          h('div', { className: 'cb-fieldrow', style: { marginBottom: '8px' } },
-            h('span', { className: 'name' }, tr(lang, 'modelSource')),
-            seg(modelMode, v => {
-              setModelMode(v)
-              setStatusMsg(null)
-              if (v === 'dsh-default' && !apiErr) saveModelCfg({ modelMode: 'dsh-default' })
-            }, [
-              { v: 'dsh-default', label: tr(lang, 'modeDefault') },
-              { v: 'dsh-selected', label: tr(lang, 'modeSelected') },
-              { v: 'custom', label: tr(lang, 'modeCustom') },
-            ])),
+          managedAi
+            ? h('div', { className: 'cb-field-hint', style: { margin: '0 0 10px' } },
+                lang === 'en'
+                  ? 'Web build: the Cloudflare Worker calls the DeepSeek API. The API key lives only in the Worker secret DEEPSEEK_API_KEY and is never sent to the browser.'
+                  : 'Web 版：由 Cloudflare Worker 调用 DeepSeek API。API Key 只存在 Worker Secret（DEEPSEEK_API_KEY），不会下发到浏览器。')
+            : h('div', { className: 'cb-fieldrow', style: { marginBottom: '8px' } },
+                h('span', { className: 'name' }, tr(lang, 'modelSource')),
+                seg(modelMode, v => {
+                  setModelMode(v)
+                  setStatusMsg(null)
+                  if (v === 'dsh-default' && !apiErr) saveModelCfg({ modelMode: 'dsh-default' })
+                }, [
+                  { v: 'dsh-default', label: tr(lang, 'modeDefault') },
+                  { v: 'dsh-selected', label: tr(lang, 'modeSelected') },
+                  { v: 'custom', label: tr(lang, 'modeCustom') },
+                ])),
 
           loading ? h('div', { className: 'cb-subbox' }, h('span', { className: 'cb-set-msg' }, tr(lang, 'loadingModel')))
             : apiErr ? h('div', { className: 'cb-subbox' }, h('span', { className: 'cb-set-msg bad' }, tr(lang, 'backendUnavailable')))
@@ -4034,13 +4057,16 @@ window.__ModuleLoader__.load({
                   className: 'cb-subin cb-mono', value: customBaseUrl, placeholder: 'https://api.openai.com/v1',
                   onChange: e => { setCustomBaseUrl(e.target.value); setStatusMsg(null) },
                 })),
-              h('div', { className: 'cb-subfield' },
-                h('label', null, tr(lang, 'apiKey')),
-                h('input', {
-                  className: 'cb-subin cb-mono', type: 'password', value: customApiKey,
-                  placeholder: hasApiKey ? `${apiKeyMask} (${tr(lang, 'apiKeyKeep')})` : tr(lang, 'apiKeyPh'),
-                  onChange: e => { setCustomApiKey(e.target.value); setStatusMsg(null) },
-                })),
+              managedAi
+                ? h('div', { className: 'cb-field-hint', style: { margin: '0' } },
+                    lang === 'en' ? 'API key: DEEPSEEK_API_KEY (Worker secret, not editable here).' : 'API Key：DEEPSEEK_API_KEY（Worker Secret，在此不可改）。')
+                : h('div', { className: 'cb-subfield' },
+                    h('label', null, tr(lang, 'apiKey')),
+                    h('input', {
+                      className: 'cb-subin cb-mono', type: 'password', value: customApiKey,
+                      placeholder: hasApiKey ? `${apiKeyMask} (${tr(lang, 'apiKeyKeep')})` : tr(lang, 'apiKeyPh'),
+                      onChange: e => { setCustomApiKey(e.target.value); setStatusMsg(null) },
+                    })),
               h('div', { className: 'cb-subfield' },
                 h('label', null, tr(lang, 'modelName')),
                 h('input', {
@@ -4050,7 +4076,7 @@ window.__ModuleLoader__.load({
               h('div', { className: 'cb-subact' },
                 statusMsg ? h('span', { className: 'cb-set-msg ' + statusMsg.kind }, h('i'), statusMsg.text) : h('span'),
                 h('div', { style: { display: 'flex', gap: '8px' } },
-                  hasApiKey ? h('button', { type: 'button', className: 'cb-btn-xs', disabled: saving, onClick: () => saveModelCfg({ clearApiKey: true }) }, tr(lang, 'clearKey')) : null,
+                  (!managedAi && hasApiKey) ? h('button', { type: 'button', className: 'cb-btn-xs', disabled: saving, onClick: () => saveModelCfg({ clearApiKey: true }) }, tr(lang, 'clearKey')) : null,
                   h('button', { type: 'button', className: 'cb-btn-xs', disabled: testing || !customBaseUrl.trim() || !customModel.trim(), onClick: testModelCfg }, testing ? tr(lang, 'testing') : tr(lang, 'testConn')),
                   h('button', { type: 'button', className: 'cb-btn-xs pri', disabled: saving || !customBaseUrl.trim() || !customModel.trim(), onClick: () => saveModelCfg() }, saving ? tr(lang, 'saving') : tr(lang, 'save'))))))
           : null,
@@ -4115,6 +4141,9 @@ window.__ModuleLoader__.load({
 
           h('div', { className: 'cb-set-foot cb-mono' },
             h('span', null, dataDir ? `${tr(lang, 'dataDir')} ${dataDir}` : ''),
+            h('span', null, syncInfo ? (syncInfo.mode === 'cloud'
+              ? (lang === 'en' ? 'Sync: cloud D1 · auto-refresh' : '同步：云端 D1 · 自动刷新')
+              : (lang === 'en' ? 'Sync: this device only' : '同步：仅本机')) : ''),
             h('span', null, 'v' + VERSION))))
     }
 
@@ -5437,6 +5466,7 @@ window.__ModuleLoader__.load({
 
             isInsight && Array.isArray(txt.quadrantWeights) && txt.quadrantWeights.length ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
               h('div', { className: 'cb-mdl-bk' }, tr(lang, 'imQuadSec')),
+              h('div', { className: 'cb-im-scrollhint' }, lang === 'en' ? 'Swipe sideways to see the full weight table →' : '左右滑动查看完整权重表 →'),
               h('div', { className: 'cb-im-qwrap' },
                 h('table', { className: 'cb-im-qtbl' },
                   h('thead', null,
@@ -5532,6 +5562,20 @@ window.__ModuleLoader__.load({
       const rootRef = useRef(null)
       const fileInputRef = useRef(null)
       const filePickCbRef = useRef(null)
+      // 云端同步（Web / 配置了同步的插件）：/load 返回 rev 时启用乐观锁 + 自动刷新。
+      const [syncMode, setSyncMode] = useState('local')
+      const [syncNotice, setSyncNotice] = useState(null)
+      const [conflict, setConflict] = useState(null)
+      const [syncError, setSyncError] = useState('')
+      const revRef = useRef(null)
+      const saveQueueRef = useRef(Promise.resolve())
+      const pendingSavesRef = useRef(0)
+      const conflictRef = useRef(false)
+      const syncBusyRef = useRef(false)
+      const viewRef = useRef(view)
+      viewRef.current = view
+      const dbRef = useRef(db)
+      dbRef.current = db
 
       const pickFiles = useCallback(cb => {
         filePickCbRef.current = cb
@@ -5566,14 +5610,69 @@ window.__ModuleLoader__.load({
         })
       }, [])
 
+      /** 用一份 /load 响应替换当前账本（D1 是云端唯一主本）。只写 localStorage 缓存，不回写云端。 */
+      const applyRemote = useCallback(r => {
+        if (!r || r.ok !== true) return false
+        if (typeof r.rev === 'number') {
+          revRef.current = r.rev
+          try { localStorage.setItem(REV_KEY, String(r.rev)) } catch {}
+        }
+        const bills = Array.isArray(r.bills) ? r.bills : []
+        const meta = { ...EMPTY().meta, ...((r.meta && typeof r.meta === 'object') ? r.meta : {}) }
+        if (!meta.seq) meta.seq = bills.reduce((m, b) => Math.max(m, Number(b.no) || 0), 0)
+        setDb(cur => {
+          const next = { ...cur, v: 1, bills, meta }
+          save(next)
+          return next
+        })
+        setSyncNotice(null)
+        setSyncError('')
+        return true
+      }, [])
+
       const backup = useCallback((next, opts = {}) => {
         if (!hydratedRef.current && !opts.immediate) return
         if (saveTimer.current) clearTimeout(saveTimer.current)
+        const snapshot = { v: 1, bills: next.bills, meta: next.meta }
         const run = () => {
-          api('/cognitive-bill-api/v2/save', {
-            bills: next.bills,
-            allowEmpty: Boolean(opts.allowEmpty),
-          }).catch(() => {})
+          saveTimer.current = null
+          if (conflictRef.current) return
+          // 串行保存：永远等上一笔写完，执行时再读取最新 rev，避免自己撞自己的版本号。
+          pendingSavesRef.current += 1
+          saveQueueRef.current = saveQueueRef.current.then(async () => {
+            try {
+              if (conflictRef.current) return
+              const cloud = typeof revRef.current === 'number'
+              const r = await api('/cognitive-bill-api/v2/save', cloud
+                ? { db: snapshot, baseRev: revRef.current, allowEmpty: Boolean(opts.allowEmpty) }
+                : { bills: snapshot.bills, allowEmpty: Boolean(opts.allowEmpty) })
+              if (r && r.ok) {
+                if (typeof r.rev === 'number') {
+                  revRef.current = r.rev
+                  try { localStorage.setItem(REV_KEY, String(r.rev)) } catch {}
+                }
+                setSyncError('')
+                return
+              }
+              if (r && r.error === 'conflict') {
+                conflictRef.current = true
+                try {
+                  localStorage.setItem(CONFLICT_BACKUP_KEY, JSON.stringify({ at: Date.now(), rev: revRef.current, db: snapshot }))
+                } catch {}
+                setConflict({ rev: typeof r.rev === 'number' ? r.rev : null, at: Date.now() })
+                return
+              }
+              if (r && r.error === 'refuse-empty-overwrite') {
+                window.alert('云端账本里还有账单，不能把它清空。当前改动未保存。')
+                return
+              }
+              setSyncError((r && r.error) || 'save-failed')
+            } catch (e) {
+              setSyncError(String((e && e.message) || e))
+            } finally {
+              pendingSavesRef.current -= 1
+            }
+          })
         }
         if (opts.immediate) {
           run()
@@ -5582,11 +5681,32 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
-      // 启动时从本机 bills.jsonl 恢复数据，避免换端口或清缓存导致账本归零
+      // 启动恢复：
+      //   云端口（/load 带 rev）→ D1 快照是唯一主本，rev 乐观锁 + 自动刷新；
+      //   旧本机口（无 rev）→ 沿用从 bills.jsonl 恢复的逻辑，一点不变。
       useEffect(() => {
         let alive = true
         apiGet('/cognitive-bill-api/v2/load').then(r => {
           if (!alive) return
+          if (!r || r.ok !== true) {
+            setSyncError((r && r.error) || 'load-failed')
+            hydratedRef.current = true
+            return
+          }
+          if (r && r.ok && typeof r.rev === 'number') {
+            setSyncMode('cloud')
+            revRef.current = r.rev
+            try { localStorage.setItem(REV_KEY, String(r.rev)) } catch {}
+            const hasRemote = r.exists === true || (Array.isArray(r.bills) && r.bills.length > 0)
+            if (hasRemote) {
+              applyRemote(r)
+            } else if (r.exists !== true && initRef.current && initRef.current.db.bills.length > 0) {
+              // 云端还没有账本行（不是被清空，是真的没建过）：把本机已有数据首推一次。
+              backup(initRef.current.db, { immediate: true })
+            }
+            hydratedRef.current = true
+            return
+          }
           if (r && r.ok && r.exists && Array.isArray(r.bills) && r.bills.length > 0) {
             setDb(cur => {
               const diskIds = new Set(r.bills.map(b => b.id))
@@ -5612,7 +5732,110 @@ window.__ModuleLoader__.load({
           if (alive) hydratedRef.current = true
         })
         return () => { alive = false }
-      }, [backup])
+      }, [backup, applyRemote])
+
+      /** 轻量查版本：只有比本地 rev 新、且不在编辑/写入中，才拉整份并替换。 */
+      const checkRemote = useCallback(async () => {
+        if (typeof revRef.current !== 'number') return
+        try { if (document.visibilityState === 'hidden') return } catch {}
+        if (syncBusyRef.current || pendingSavesRef.current > 0 || saveTimer.current) return
+        syncBusyRef.current = true
+        try {
+          const rr = await apiGet('/cognitive-bill-api/v2/rev')
+          if (!rr || !rr.ok || typeof rr.rev !== 'number') {
+            setSyncError((rr && rr.error) || 'rev-unavailable')
+            return
+          }
+          if (rr.rev <= revRef.current) { setSyncNotice(null); setSyncError(''); return }
+          if (conflictRef.current) { setSyncNotice({ rev: rr.rev }); return }
+          const v = viewRef.current || {}
+          if (v.k === 'new' || v.k === 'settle') {
+            // 正在编辑：绝不自动替换账本，只提示有新版本，等用户自己点「载入最新」。
+            setSyncNotice({ rev: rr.rev })
+            return
+          }
+          if (pendingSavesRef.current > 0 || saveTimer.current) { setSyncNotice({ rev: rr.rev }); return }
+          const r = await apiGet('/cognitive-bill-api/v2/load')
+          if (!r || !r.ok) { setSyncError((r && r.error) || 'load-failed'); return }
+          // 请求期间又产生了本地改动 / 切进了编辑页：这一轮不替换，下一轮再说。
+          const v2 = viewRef.current || {}
+          if (pendingSavesRef.current > 0 || saveTimer.current || v2.k === 'new' || v2.k === 'settle') {
+            setSyncNotice({ rev: typeof r.rev === 'number' ? r.rev : rr.rev })
+            return
+          }
+          applyRemote(r)
+        } catch (e) {
+          setSyncError(String((e && e.message) || e))
+        } finally {
+          syncBusyRef.current = false
+        }
+      }, [applyRemote])
+
+      const loadLatest = useCallback(async () => {
+        const r = await apiGet('/cognitive-bill-api/v2/load')
+        if (!r || !r.ok) { setSyncError((r && r.error) || 'load-failed'); return }
+        applyRemote(r)
+        conflictRef.current = false
+        setConflict(null)
+      }, [applyRemote])
+
+      // 保存冲突后，用户明确选择用本页版本覆盖云端（先 confirm，绝不静默）。
+      const keepMine = useCallback(() => {
+        const srvRev = conflict && typeof conflict.rev === 'number' ? conflict.rev : revRef.current
+        if (typeof srvRev !== 'number') return
+        const msg = lang === 'en'
+          ? 'Overwrite the cloud ledger with this page’s version? Changes made on the other device after that will not be kept in the cloud.'
+          : '确定用本页版本覆盖云端账本吗？另一台设备在那之后做的改动将不会保留在云端。'
+        if (typeof window !== 'undefined' && window.confirm && !window.confirm(msg)) return
+        const snapshot = { v: 1, bills: dbRef.current.bills, meta: dbRef.current.meta }
+        pendingSavesRef.current += 1
+        saveQueueRef.current = saveQueueRef.current.then(async () => {
+          try {
+            const r = await api('/cognitive-bill-api/v2/save', {
+              db: snapshot, baseRev: srvRev, allowEmpty: snapshot.bills.length === 0,
+            })
+            if (r && r.ok) {
+              if (typeof r.rev === 'number') {
+                revRef.current = r.rev
+                try { localStorage.setItem(REV_KEY, String(r.rev)) } catch {}
+              }
+              conflictRef.current = false
+              setConflict(null)
+              setSyncNotice(null)
+              setSyncError('')
+            } else if (r && r.error === 'conflict') {
+              setConflict({ rev: typeof r.rev === 'number' ? r.rev : null, at: Date.now() })
+            } else {
+              setSyncError((r && r.error) || 'save-failed')
+            }
+          } catch (e) {
+            setSyncError(String((e && e.message) || e))
+          } finally {
+            pendingSavesRef.current -= 1
+          }
+        })
+      }, [conflict, lang])
+
+      // 自动刷新：可见时每 13 秒查一次轻量版本号；切回前台 / 聚焦 / 恢复网络立即查。
+      useEffect(() => {
+        if (syncMode !== 'cloud') return undefined
+        const onVisible = () => {
+          try { if (document.visibilityState === 'visible') checkRemote() } catch {}
+        }
+        const timer = setInterval(() => {
+          try { if (document.visibilityState === 'visible') checkRemote() } catch {}
+        }, SYNC_POLL_MS)
+        document.addEventListener('visibilitychange', onVisible)
+        window.addEventListener('focus', onVisible)
+        window.addEventListener('online', onVisible)
+        onVisible()
+        return () => {
+          clearInterval(timer)
+          document.removeEventListener('visibilitychange', onVisible)
+          window.removeEventListener('focus', onVisible)
+          window.removeEventListener('online', onVisible)
+        }
+      }, [syncMode, checkRemote])
 
       // 启动时拉取单一真相决策模型库（skills/models.json），未重启后端时无缝保留本地兜底
       useEffect(() => {
@@ -6163,6 +6386,23 @@ window.__ModuleLoader__.load({
       }
 
       let body
+
+      const syncBanner = (conflict || syncNotice || syncError) ? h('div', { className: 'cb-syncbar' + (conflict ? ' conflict' : '') },
+        h('div', { className: 'cb-syncbar-t' },
+          conflict
+            ? (lang === 'en'
+              ? `Save conflict: the cloud ledger was updated${conflict.rev != null ? ` (rev ${conflict.rev})` : ''}. This page's changes are not saved to the cloud; a local backup was kept.`
+              : `保存冲突：云端账本已被更新${conflict.rev != null ? `（rev ${conflict.rev}）` : ''}。本页改动未写入云端，已另存本机备份。`)
+            : syncNotice
+              ? (lang === 'en'
+                ? `A newer cloud version is available${syncNotice.rev != null ? ` (rev ${syncNotice.rev})` : ''}. Auto-load is paused while you edit; your draft is kept.`
+                : `云端有新版本${syncNotice.rev != null ? `（rev ${syncNotice.rev}）` : ''}；你正在编辑，已暂停自动载入，草稿不会丢。`)
+              : (lang === 'en' ? 'Cloud sync failed: ' : '云端同步失败：') + syncError),
+        h('div', { className: 'cb-syncbar-b' },
+          conflict ? h('button', { type: 'button', className: 'cb-btn-xs', onClick: keepMine }, lang === 'en' ? 'Overwrite cloud with this page' : '用本页版本覆盖云端') : null,
+          (conflict || syncNotice) ? h('button', { type: 'button', className: 'cb-btn-xs pri', onClick: loadLatest }, lang === 'en' ? 'Load latest' : '载入最新') : null))
+      : null
+
       if (view.k === 'settings') {
         body = h(SettingsScreen, {
           prefs,
@@ -6297,7 +6537,7 @@ window.__ModuleLoader__.load({
       head,
       drawer,
       h('div', { ref: rootRef, className: 'cb-scroll' },
-        h('div', { className: 'cb-wrap' }, body)))
+        h('div', { className: 'cb-wrap' }, syncBanner, body)))
     }
 
     function Page() { return h(Engine, {}) }
