@@ -12,7 +12,7 @@ window.__ModuleLoader__.load({
     const SYNC_POLL_MS = 13000
     const THEME_KEY = 'cognitive-bill-theme'
     const PREFS_KEY = 'cognitive-bill-prefs-v1'
-    const VERSION = '0.4.4'
+    const VERSION = '0.4.5'
     const MAX_CLAIM = 480
     const MAX_ACTUAL = 480
     const MAX_OTHER = 60
@@ -6543,12 +6543,11 @@ window.__ModuleLoader__.load({
     function Page() { return h(Engine, {}) }
 
     function PanelIcon() {
-      const star = h('svg', {
-        width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
-        strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round',
-        style: { display: 'block', flexShrink: 0 },
-      }, h('path', { d: 'M12 3.2l2.62 5.9 6.38.62-4.79 4.29 1.36 6.29L12 17.1l-5.57 3.2 1.36-6.29L3 9.72l6.38-.62z' }))
-      return h('span', { title: '认知账单', style: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 0 } }, star)
+      return h('span', { title: '认知账单', style: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 0 } },
+        h('svg', { width: 18, height: 18, viewBox: '8 8 224 224', fill: 'none', 'aria-hidden': true, style: { display: 'block', flexShrink: 0 } },
+          h('path', { d: 'M120 66L78 24Q72 18 66 24L35 55Q29 61 35 67L65 97C78 110 84 121 84 140M84 140C84 109 94 92 113 73L162 24Q168 18 174 24L205 55Q211 61 205 67L175 97C162 110 156 121 156 140V204Q156 218 168 218Q182 218 182 195H156M84 140V203Q84 218 99 218H168', fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: 13 }),
+          h('path', { d: 'M107 119L119 131L143 107', fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: 13 }),
+          h('path', { d: 'M106 169H134', fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: 12 })))
     }
 
     return {
